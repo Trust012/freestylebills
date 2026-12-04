@@ -1,0 +1,1302 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>F.styBills</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  body { font-family:-apple-system,"Segoe UI",Roboto,Arial,sans-serif; background:#12121f; color:#fff; min-height:100vh; }
+  .roles { display:flex; background:#0d0d17; }
+  .role-tab { flex:1; padding:13px 4px; text-align:center; font-size:13.5px; font-weight:600; color:#8a8a9e; border-bottom:3px solid transparent; cursor:pointer; }
+  .role-tab.active { color:#fff; border-bottom-color:#1f6f6b; background:#1a1a2e; }
+  /* Boss en consultation : lecture seule du gérant */
+  #viewGerant.boss-ro input, #viewGerant.boss-ro select, #viewGerant.boss-ro textarea { pointer-events:none; opacity:.75; background:#15151f; }
+  #viewGerant.boss-ro .gWrite { display:none !important; }
+  .header { background:#1f6f6b; padding:14px 16px; display:flex; justify-content:space-between; align-items:center; }
+  .header h1 { font-size:18px; }
+  .table-badge { background:#fff; color:#1f6f6b; padding:4px 12px; border-radius:20px; font-weight:bold; font-size:14px; }
+  .view { display:none; } .view.active { display:block; }
+  .screen { display:none; padding:18px; } .screen.active { display:block; }
+  .id-box { max-width:420px; margin:20px auto; text-align:center; }
+  .id-box h2 { font-size:22px; margin-bottom:6px; }
+  .id-box p { color:#9a9aae; margin-bottom:20px; font-size:14px; }
+  .field { margin-bottom:14px; text-align:left; }
+  .field label { display:block; margin-bottom:6px; font-size:14px; color:#c5c5d5; }
+  .field input, .field select { width:100%; padding:14px; font-size:17px; border:2px solid #333; border-radius:12px; background:#1c1c2e; color:#fff; }
+  .field input.big { text-transform:uppercase; text-align:center; letter-spacing:4px; font-size:20px; }
+  .genre-row { display:flex; gap:12px; }
+  .genre-btn { flex:1; padding:14px; font-size:16px; border:2px solid #333; border-radius:12px; background:#1c1c2e; color:#fff; cursor:pointer; }
+  .genre-btn.sel { border-color:#1f6f6b; background:#1f6f6b; }
+  .btn { width:100%; padding:16px; font-size:17px; font-weight:bold; border:none; border-radius:12px; background:#1f6f6b; color:#fff; cursor:pointer; margin-top:10px; }
+  .btn:active { opacity:.85; }
+  .btn-outline { background:transparent; border:2px solid #1f6f6b; color:#1f6f6b; }
+  .btn-grey { background:#2a2a3e; }
+  .btn-sm { width:auto; padding:9px 16px; font-size:14px; margin-top:0; }
+  .btn-red { background:#c0392b; }
+  .section-title { font-size:15px; color:#9a9aae; margin:2px 0 14px; }
+  .cat-head { font-size:13px; text-transform:uppercase; letter-spacing:1px; color:#4ecdc4; margin:16px 0 10px; }
+  .menu-item { background:#1c1c2e; border-radius:14px; padding:14px; display:flex; align-items:center; margin-bottom:10px; }
+  .menu-item .info { flex:1; }
+  .menu-item .name { font-size:16px; font-weight:600; }
+  .menu-item .price { color:#4ecdc4; font-size:14px; margin-top:2px; }
+  .qty { display:flex; align-items:center; gap:12px; }
+  .qty button { width:36px; height:36px; border-radius:50%; border:none; font-size:22px; background:#1f6f6b; color:#fff; cursor:pointer; }
+  .qty span { font-size:18px; min-width:20px; text-align:center; }
+  .footer { position:sticky; bottom:0; background:#1a1a2e; padding:14px 18px; border-top:1px solid #2a2a3e; }
+  .total-row { display:flex; justify-content:space-between; font-size:18px; margin-bottom:10px; }
+  .total-row .amount { color:#4ecdc4; font-weight:bold; }
+  .recap-line { display:flex; justify-content:space-between; padding:9px 0; border-bottom:1px solid #2a2a3e; font-size:15px; }
+  .big-total { font-size:26px; font-weight:bold; color:#4ecdc4; text-align:center; margin:16px 0; }
+  .muted { color:#9a9aae; font-size:13px; text-align:center; margin-top:14px; }
+  .facture-box { background:#1c1c2e; border-radius:14px; padding:18px; }
+  .status-pill { display:inline-block; font-size:13px; font-weight:bold; padding:4px 14px; border-radius:14px; margin-top:4px; }
+  .status-pill.due { background:#e67e22; color:#fff; } .status-pill.ok { background:#27ae60; color:#fff; }
+  .empty { text-align:center; color:#6a6a7e; padding:40px 20px; font-size:15px; }
+  .tbl-client { background:#1c1c2e; border-radius:14px; padding:15px; display:flex; align-items:center; margin-bottom:12px; border-left:5px solid #1f6f6b; cursor:pointer; }
+  .tbl-client.paid { border-left-color:#27ae60; opacity:.7; }
+  .tbl-client .info { flex:1; } .tbl-client .code { font-size:18px; font-weight:bold; }
+  .tbl-client .sub { font-size:13px; margin-top:3px; } .tbl-client .amt { color:#4ecdc4; font-weight:bold; font-size:16px; }
+  .tbl-client .chev { color:#6a6a7e; font-size:22px; margin-left:12px; }
+  .srv-head { padding:16px 18px 6px; } .srv-head h2 { font-size:19px; } .srv-head p { color:#9a9aae; font-size:13px; margin-top:3px; }
+  .client-card { background:#1c1c2e; border-radius:14px; padding:15px; margin:0 18px 12px; border-left:5px solid #e67e22; }
+  .client-card.paid { border-left-color:#27ae60; opacity:.75; }
+  .client-card .top { display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; }
+  .client-card .code { font-size:18px; font-weight:bold; }
+  .client-card .status { font-size:13px; font-weight:bold; padding:3px 10px; border-radius:12px; }
+  .status.due { background:#e67e22; color:#fff; } .status.ok { background:#27ae60; color:#fff; }
+  .client-card .lines { font-size:14px; color:#c5c5d5; margin-bottom:10px; }
+  .client-card .amount { color:#4ecdc4; font-weight:bold; font-size:16px; }
+  .card-actions { display:flex; gap:10px; margin-top:8px; flex-wrap:wrap; }
+  /* gérant */
+  #viewGerant .screen { display:none; padding:18px; } #viewGerant .screen.active { display:block; }
+  .g-menu { display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:8px; }
+  .g-menu button { padding:18px 10px; border:none; border-radius:14px; background:#1c1c2e; color:#fff; font-size:15px; font-weight:600; cursor:pointer; }
+  .g-grid { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+  .g-card { background:#1c1c2e; border-radius:14px; padding:16px; }
+  .g-label { font-size:13px; color:#9a9aae; margin-bottom:6px; }
+  .g-val { font-size:20px; font-weight:bold; }
+  .g-row { background:#1c1c2e; border-radius:12px; padding:12px 14px; display:flex; justify-content:space-between; align-items:center; margin-bottom:9px; }
+  .g-row .nm { font-size:15px; } .g-row .qt { font-size:13px; color:#9a9aae; } .g-row .mt { color:#4ecdc4; font-weight:bold; }
+  .g-advice { background:#1a2e28; border-left:4px solid #27ae60; border-radius:10px; padding:14px; margin-top:16px; font-size:14px; color:#c5e8d5; display:none; }
+  .prod-card { background:#1c1c2e; border-radius:12px; padding:14px; margin-bottom:10px; }
+  .prod-card .pn { font-size:16px; font-weight:bold; }
+  .prod-card .pd { font-size:13px; color:#9a9aae; margin-top:4px; line-height:1.5; }
+  .prod-card .marge { color:#4ecdc4; font-weight:bold; }
+  .tabs2 { display:flex; gap:8px; margin-bottom:14px; }
+  .tabs2 button { flex:1; padding:12px; border:none; border-radius:10px; background:#1c1c2e; color:#8a8a9e; font-weight:600; cursor:pointer; }
+  .tabs2 button.active { background:#1f6f6b; color:#fff; }
+  .row2 { display:flex; gap:10px; } .row2 .field { flex:1; }
+  .overlay { display:none; position:fixed; inset:0; background:rgba(0,0,0,.65); z-index:60; align-items:flex-start; overflow-y:auto; padding:30px 14px; }
+  .overlay .sheet { background:#15151f; width:100%; max-width:460px; margin:auto; border-radius:18px; padding:20px; }
+</style>
+</head>
+<body>
+
+<!-- ======= PAGE AMI (lien We Share) ======= -->
+<div id="viewAmi" style="display:none;">
+  <div class="header"><h1>💳 We Share — F.styBills</h1></div>
+  <div style="padding:18px;max-width:460px;margin:0 auto;">
+    <p style="color:#c5c5d5;font-size:15px;margin-bottom:14px;">Votre ami vous demande de payer sa consommation.</p>
+    <div class="facture-box">
+      <div class="g-row"><span class="nm">Bar</span><span class="mt" id="amiBar"></span></div>
+      <div style="margin:10px 0;"><div class="g-label">Code marchand Lumicash — touchez pour copier</div>
+        <div onclick="copier('amiMarchand')" style="display:flex;align-items:center;gap:10px;background:#1f6f6b;border-radius:12px;padding:14px;cursor:pointer;">
+          <span id="amiMarchand" style="flex:1;font-size:28px;font-weight:bold;letter-spacing:3px;"></span><span style="font-size:15px;font-weight:bold;">📋 Copier</span></div></div>
+      <div class="g-row"><span class="nm">Code de consommation</span><span class="mt" id="amiCode"></span></div>
+      <div class="g-label" style="margin-top:6px;">Montant à payer — touchez pour copier</div>
+      <div onclick="copier('amiMontantNb')" style="display:flex;align-items:center;gap:10px;background:#1c1c2e;border:2px solid #1f6f6b;border-radius:12px;padding:12px 14px;cursor:pointer;">
+        <span style="flex:1;"><span class="big-total" id="amiMontant" style="margin:0;font-size:24px;">0 FBu</span><span id="amiMontantNb" style="display:none;"></span></span><span style="font-size:15px;font-weight:bold;color:#4ecdc4;">📋 Copier</span></div>
+    </div>
+    <div class="facture-box" style="margin-top:14px;font-size:14px;line-height:1.7;color:#c5c5d5;">
+      <b style="color:#fff;">Comment payer</b><br>
+      1. Ouvrez <b>Lumicash</b> sur votre téléphone.<br>
+      2. Choisissez <b>Paiement marchand</b>.<br>
+      3. Code marchand : <b id="amiMarchand2"></b><br>
+      4. Montant : <b id="amiMontant2"></b><br>
+      5. Validez, puis faites une <b>capture d'écran</b> du message de confirmation.
+    </div>
+    <button class="btn" onclick="envoyerPreuve()">📸 Envoyer la capture à mon ami (WhatsApp)</button>
+    <p class="muted">Dans WhatsApp, joignez la capture d'écran du paiement avant d'envoyer.</p>
+  </div>
+</div>
+
+<div id="memWarn" style="display:none;background:#3a1a1a;color:#f0c0c0;padding:10px 14px;font-size:13px;border-bottom:2px solid #c0392b;">
+  ⚠️ <b>Mémoire désactivée</b> : ce fichier est ouvert depuis WhatsApp, rien ne sera gardé (boissons, commandes). Enregistrez-le d'abord dans <b>Téléchargements</b>, puis ouvrez-le avec <b>Chrome</b>.</div>
+<div class="roles">
+  <div class="role-tab active" onclick="setRole('client')">👤 Client</div>
+  <div class="role-tab" onclick="setRole('serveur')">🧑‍🍳 Serveur</div>
+  <div class="role-tab" onclick="setRole('cuisine')">🍳 Cuisine</div>
+  <div class="role-tab" onclick="setRole('gerant')">📊 Gérant</div>
+  <div class="role-tab" onclick="setRole('boss')">👑 Boss</div>
+</div>
+
+<!-- ======= CLIENT ======= -->
+<div class="view active" id="viewClient">
+  <div class="header"><h1>🍺 F.styBills</h1>
+    <div class="table-badge" id="tableBadge" style="display:none;cursor:pointer;" onclick="changerTable()"></div></div>
+
+  <div class="screen active" id="scTable">
+    <div class="id-box">
+      <div style="font-size:34px;font-weight:800;color:#1f6f6b;">F.styBills</div>
+      <div style="font-size:12px;color:#6a6a7e;margin-bottom:22px;">( FreestyleBills )</div>
+      <h2>Numéro de cette table</h2>
+      <p>Entrez le numéro de la table où est posée cette tablette</p>
+      <div class="field"><input id="numTable" maxlength="3" placeholder="1" inputmode="numeric" class="big"></div>
+      <button class="btn" onclick="definirTable()">Valider la table</button>
+      <button class="btn" style="background:#2a2a3e;margin-top:10px;" onclick="ouvrirWeShare()">💳 We Share — payer dans un autre bar</button>
+    </div>
+  </div>
+
+  <div class="screen" id="scChangeTable">
+    <div class="id-box">
+      <h2>Changer le numéro de table</h2>
+      <p>Entrez le numéro de la table où vous êtes assis</p>
+      <div class="field"><label>Nouveau numéro de table</label><input id="newTable" maxlength="3" inputmode="numeric" class="big" placeholder="1"></div>
+      <button class="btn" onclick="validerChangeTable()">Valider</button>
+      <button class="btn btn-grey" onclick="retourTable()">Annuler</button>
+    </div>
+  </div>
+
+  <div class="screen" id="scTableClients">
+    <button class="btn" style="background:#2a2a3e;margin-bottom:14px;" onclick="ouvrirWeShare()">💳 We Share — payer dans un autre bar</button>
+    <div class="section-title" style="display:flex;justify-content:space-between;align-items:center;">Clients à cette table
+      <button class="btn btn-sm btn-grey" style="margin:0;" onclick="changerTable()">✎ Changer de table</button></div>
+    <div id="tableClientsList"></div>
+    <button class="btn" onclick="ajouterClient()">+ Ajouter un client</button>
+  </div>
+
+  <div class="screen" id="scId">
+    <div class="id-box">
+      <h2>Nouveau client</h2><p>2 premières lettres du nom + genre → code privé</p>
+      <div class="field"><label>2 premières lettres</label><input id="letters" maxlength="2" placeholder="ND" class="big" autocomplete="off"></div>
+      <div class="field"><label>Genre</label><div class="genre-row">
+        <button class="genre-btn" data-g="H">Homme</button><button class="genre-btn" data-g="F">Femme</button></div></div>
+      <button class="btn" onclick="genererCode()">Créer le code</button>
+      <button class="btn btn-grey" onclick="retourTable()">Retour</button>
+    </div>
+  </div>
+
+  <div class="screen" id="scChoix">
+    <div class="id-box">
+      <h2>Bienvenue <span id="choixCode"></span></h2>
+      <p>Que voulez-vous commander ?</p>
+      <button class="btn" style="padding:24px;font-size:20px;" onclick="rajouterBoisson()">🍾 Boissons</button>
+      <button class="btn" style="padding:24px;font-size:20px;margin-top:14px;" onclick="commanderManger()">🍽️ Plats (cuisine)</button>
+    </div>
+  </div>
+
+  <div class="screen" id="scMenu">
+    <div class="section-title">Commande — code <span id="menuCode"></span></div>
+    <div id="menuList"></div>
+  </div>
+  <div class="footer" id="footerMenu" style="display:none;">
+    <div style="display:flex;align-items:center;gap:14px;">
+      <div style="flex:1;"><div style="font-size:14px;color:#9a9aae;">À ajouter</div><div class="amount" id="totalMenu" style="font-size:22px;font-weight:bold;color:#4ecdc4;">0 FBu</div></div>
+      <button class="btn" style="width:auto;margin:0;padding:16px 28px;" onclick="validerCommande()">✓ Valider</button>
+    </div>
+  </div>
+
+  <div class="screen" id="scFacture">
+    <div id="factClotureBanner" style="display:none;background:#3a1a1a;border-left:4px solid #c0392b;border-radius:10px;padding:13px;margin-bottom:14px;font-size:14px;color:#f0c0c0;">
+      🔴 <b>Facture clôturée.</b> En attente du serveur pour encaisser.</div>
+    <div class="facture-box">
+      <div style="font-size:20px;font-weight:bold;" id="factCode"></div>
+      <div style="margin-top:4px;"><span class="status-pill due" id="factStatus">À PAYER</span></div>
+      <div style="margin-top:16px;" id="factLines"></div>
+      <div id="factCouvre" style="font-size:13px;color:#4ecdc4;margin-top:8px;"></div>
+      <div class="big-total" id="factTotal">0 FBu</div>
+    </div>
+    <button class="btn btn-outline" id="btnRajouter" onclick="rajouterBoisson()">+ Rajouter une boisson</button>
+    <button class="btn btn-outline" id="btnManger" onclick="commanderManger()">🍽️ Commander un plat</button>
+    <button class="btn btn-grey" id="btnCouvrir" onclick="ouvrirCouvrir()">💳 Payer pour les autres</button>
+    <button class="btn btn-grey" id="btnWeShareAmi" onclick="envoyerAmi()">📤 Faire payer un ami (We Share)</button>
+    <button class="btn btn-red" id="btnCloturer" onclick="cloturerFacture()">🔴 Clôturer la facture</button>
+    <button class="btn btn-grey" onclick="retourTable()">Retour à la table</button>
+    <p class="muted">Pour payer, appelez le serveur. C'est lui qui encaisse.</p>
+  </div>
+
+  <div class="screen" id="scCouvrir">
+    <div class="section-title">Payer pour les autres</div>
+    <p class="muted" style="text-align:left;margin:0 0 14px;">Cochez les clients de la table dont vous réglez la facture.</p>
+    <div id="couvrirList"></div>
+    <div class="big-total" id="couvrirTotal">0 FBu</div>
+    <button class="btn" onclick="validerCouvrir()">Confirmer</button>
+    <button class="btn btn-grey" onclick="afficheFacture()">Retour</button>
+  </div>
+
+  <div class="screen" id="scWeShare">
+    <div class="section-title">We Share</div>
+    <div style="background:#3a1a1a;border-left:4px solid #c0392b;border-radius:10px;padding:13px;margin-bottom:16px;font-size:14px;color:#f0c0c0;">
+      🔴 <b>Connexion internet requise.</b> We Share relie plusieurs bars.</div>
+    <div class="field"><label>Choisir le bar (réseau F.styBills)</label>
+      <select id="wsBar" onchange="wsChargeCodes()">
+        <option value="">— Choisir un bar —</option>
+        <option value="ici">⭐ Ce bar</option>
+      </select></div>
+    <div class="field" id="wsTableWrap" style="display:none;"><label>Choisir la table</label>
+      <select id="wsTable" onchange="wsChargeTable()"><option value="">— Choisir une table —</option></select></div>
+    <div id="wsResult"></div>
+    <button class="btn btn-grey" onclick="retourTable()" style="margin-top:14px;">Retour</button>
+  </div>
+</div>
+
+<!-- ======= SERVEUR ======= -->
+<div class="view" id="viewServeur">
+  <div class="header"><h1>🧑‍🍳 F.styBills — Serveur</h1>
+    <button class="btn btn-sm" style="background:#fff;color:#1f6f6b;margin:0;" onclick="setRoleBtn('client')">← Client</button></div>
+  <div class="screen active" id="srvLogin">
+    <div class="id-box"><h2>Identification serveur</h2><p>Entrez votre nom</p>
+      <div class="field"><input id="srvName" placeholder="Votre nom"></div>
+      <button class="btn" onclick="serveurLogin()">Entrer</button></div>
+  </div>
+  <div class="screen" id="srvOrders" style="padding:0;">
+    <div class="srv-head"><h2>Commandes en cours <span id="srvWho" style="font-size:14px;color:#9a9aae;font-weight:normal;"></span></h2>
+      <p>Vert = payé · Orange = à encaisser</p></div>
+    <div id="serveurList"></div>
+  </div>
+</div>
+
+<!-- ======= CUISINE ======= -->
+<div class="view" id="viewCuisine">
+  <div class="header"><h1>🍳 F.styBills — Cuisine</h1>
+    <button class="btn btn-sm" style="background:#fff;color:#1f6f6b;margin:0;" onclick="setRoleBtn('client')">← Client</button></div>
+  <div class="srv-head"><h2>Plats à préparer</h2><p>Touchez « ✓ Prêt » quand le plat est prêt : le serveur est prévenu.</p></div>
+  <div id="cuisineOrders"></div>
+</div>
+
+<!-- ======= GÉRANT ======= -->
+<div class="view" id="viewGerant">
+  <div class="header"><h1>📊 F.styBills — Gérant</h1>
+    <button class="btn btn-sm" style="background:#fff;color:#1f6f6b;margin:0;" onclick="sortirGerant()" id="gRetourBtn">← Client</button></div>
+
+  <div class="screen active" id="gLogin">
+    <div class="id-box"><h2>Espace Gérant</h2><p>Entrez le mot de passe</p>
+      <div class="field"><input id="gPass" type="password" placeholder="••••" style="letter-spacing:8px;text-align:center;"></div>
+      <button class="btn" onclick="gerantLogin()">Entrer</button></div>
+  </div>
+
+  <!-- menu gérant -->
+  <div class="screen" id="gHome">
+    <div class="g-menu">
+      <button onclick="gNav('gDash')">📊 Tableau de bord</button>
+      <button onclick="gNav('gDep')">💸 Dépenses</button>
+      <button onclick="gNav('gBoissons')">🍾 Boissons</button>
+      <button onclick="gNav('gCuisine')">🍽️ Cuisine</button>
+      <button onclick="gNav('gMenuClient')" style="grid-column:1 / -1;background:#1f6f6b;">🧾 Menu clients (à présenter)</button>
+    </div>
+    <button class="btn btn-grey" style="margin-top:10px;" onclick="gNav('gBar')">⚙️ Infos du bar (nom, code marchand Lumicash)</button>
+    <button class="btn btn-outline gWrite" style="margin-top:10px;" onclick="gerantReset()">🔄 Nouvelle journée (effacer ventes)</button>
+  </div>
+
+  <!-- infos du bar (We Share) -->
+  <div class="screen" id="gBar">
+    <div class="section-title">Infos du bar — utilisées par We Share</div>
+    <div class="field"><label>Nom du bar</label><input id="barNom" placeholder="ex : Chez Ndereka"></div>
+    <div class="field"><label>Code marchand Lumicash</label><input id="barMarchand" inputmode="numeric" placeholder="ex : 901234"></div>
+    <div class="field"><label>Adresse en ligne de l'app (quand elle sera en ligne)</label><input id="barUrl" placeholder="https://..."></div>
+    <p class="muted" style="text-align:left;margin:0 0 10px;">Sans adresse en ligne, le lien envoyé à l'ami ne pourra pas s'ouvrir sur son téléphone.</p>
+    <button class="btn gWrite" onclick="enregistrerBar()">💾 Enregistrer</button>
+    <button class="btn btn-grey gBack" onclick="gRetour()">← Menu gérant</button>
+  </div>
+
+  <!-- tableau de bord -->
+  <div class="screen" id="gDash">
+    <div class="g-grid">
+      <div class="g-card"><div class="g-label">Recette (ventes)</div><div class="g-val" id="gRecette">0</div></div>
+      <div class="g-card"><div class="g-label">Non encore payé</div><div class="g-val" id="gDu" style="color:#e67e22;">0</div></div>
+      <div class="g-card"><div class="g-label">Marge boissons</div><div class="g-val" id="gMargeB" style="color:#4ecdc4;">0</div></div>
+      <div class="g-card"><div class="g-label">Marge cuisine</div><div class="g-val" id="gMargeC" style="color:#4ecdc4;">0</div></div>
+      <div class="g-card"><div class="g-label">Frais du jour</div><div class="g-val" id="gDepJ" style="color:#e67e22;">0</div></div>
+      <div class="g-card"><div class="g-label">Charges du mois</div><div class="g-val" id="gDepM" style="color:#e67e22;">0</div></div>
+    </div>
+    <div class="g-card" style="margin-top:12px;text-align:center;">
+      <div class="g-label">📈 BÉNÉFICE SUR VENTES</div>
+      <div style="font-size:28px;font-weight:bold;" id="gNet">0 FBu</div>
+      <div class="muted" style="margin-top:4px;" id="gNetNote"></div>
+    </div>
+    <div class="section-title" style="margin-top:20px;">Ventes par produit</div>
+    <div id="gVentes"></div>
+    <div class="g-advice" id="gAdvice"></div>
+    <button class="btn btn-grey gBack" style="margin-top:16px;" onclick="gRetour()">← Menu gérant</button>
+  </div>
+
+  <!-- boissons -->
+  <div class="screen" id="gBoissons">
+    <div class="section-title">Boissons — achat & vente</div>
+    <div id="boissonsList"></div>
+    <button class="btn gWrite" onclick="gNav('gDep')">+ Acheter une boisson (Dépenses)</button>
+    <button class="btn btn-grey gBack" onclick="gRetour()">← Menu gérant</button>
+  </div>
+
+  <!-- cuisine -->
+  <div class="screen" id="gCuisine">
+    <div class="section-title">Cuisine — plats</div>
+    <div id="cuisineList"></div>
+    <button class="btn gWrite" onclick="editPlat(-1)">+ Ajouter un plat</button>
+    <button class="btn btn-grey gBack" onclick="gRetour()">← Menu gérant</button>
+  </div>
+
+  <!-- dépenses -->
+  <div class="screen" id="gDep">
+    <div class="section-title">Dépenses du bar</div>
+    <div class="tabs2">
+      <button id="tabJ" class="active" onclick="switchDep('J')">Journalières</button>
+      <button id="tabM" onclick="switchDep('M')">Mensuelles</button>
+    </div>
+    <div id="depFields"></div>
+    <div class="g-row" style="margin-top:8px;"><span class="nm" style="font-weight:bold;">TOTAL</span><span class="mt" id="depSum">0 FBu</span></div>
+    <button class="btn gWrite" onclick="enregistrerDep()">💾 Enregistrer</button>
+    <button class="btn btn-grey gBack" onclick="gRetour()">← Menu gérant</button>
+  </div>
+
+  <!-- menu clients à présenter -->
+  <div class="screen" id="gMenuClient">
+    <div class="section-title">Menu à présenter aux clients</div>
+    <p class="muted" style="text-align:left;margin:0 0 12px;">Prix de vente = prix fixé par le gérant, sinon <b>2 × le coût d'achat</b> (automatique).</p>
+    <div id="menuClientList"></div>
+    <button class="btn btn-grey gBack" onclick="gRetour()">← Menu gérant</button>
+  </div>
+</div>
+
+<!-- ======= BOSS (patron) ======= -->
+<div class="view" id="viewBoss">
+  <div class="header"><h1>👑 F.styBills — Boss</h1>
+    <button class="btn btn-sm" style="background:#fff;color:#1f6f6b;margin:0;" onclick="setRoleBtn('client')">← Client</button></div>
+
+  <div class="screen active" id="bLogin">
+    <div class="id-box"><h2>Espace Boss (patron)</h2><p>Accès réservé au propriétaire</p>
+      <div class="field"><input id="bPass" type="password" placeholder="••••" style="letter-spacing:8px;text-align:center;"></div>
+      <button class="btn" onclick="bossLogin()">Entrer</button></div>
+  </div>
+
+  <!-- menu boss -->
+  <div class="screen" id="bHome">
+    <div class="cat-head" style="margin-top:0;">Suivi</div>
+    <div class="g-menu">
+      <button onclick="bNav('bClients')">👥 Clients du jour</button>
+      <button onclick="bNav('bServeur')">🧑‍🍳 Vue serveur</button>
+      <button onclick="bNav('bInv')">📦 Inventaire</button>
+      <button onclick="bNav('bBenef')">💰 Bénéfice</button>
+      <button onclick="bNav('bAudit')">🔍 Audit</button>
+    </div>
+    <div class="cat-head">Gérant (consultation)</div>
+    <div class="g-menu">
+      <button onclick="bossVoir('gDash')">📊 Tableau de bord</button>
+      <button onclick="bossVoir('gDep')">💸 Dépenses</button>
+      <button onclick="bossVoir('gBoissons')">🍾 Boissons</button>
+      <button onclick="bossVoir('gCuisine')">🍽️ Cuisine</button>
+      <button onclick="bossVoir('gMenuClient')" style="grid-column:1 / -1;background:#1f6f6b;">🧾 Menu clients</button>
+    </div>
+  </div>
+
+  <div class="screen" id="bClients">
+    <div class="section-title">Clients du jour — tout ce qui est passé</div>
+    <div id="bClientsList"></div>
+    <button class="btn btn-grey" onclick="bNav('bHome')">← Menu boss</button>
+  </div>
+
+  <div class="screen" id="bServeur">
+    <div class="section-title">Vue serveur — commandes & encaissement</div>
+    <div id="bServeurList"></div>
+    <button class="btn btn-grey" onclick="bNav('bHome')">← Menu boss</button>
+  </div>
+
+  <div class="screen" id="bGerant">
+    <div class="section-title">Vue gérant — résultat</div>
+    <div id="bGerantBox"></div>
+    <button class="btn btn-grey" onclick="bNav('bHome')">← Menu boss</button>
+  </div>
+
+  <div class="screen" id="bInv">
+    <div class="section-title">Inventaire du projet</div>
+    <p class="muted" style="text-align:left;margin:0 0 12px;">Acheté (depuis les dépenses) vs vendu (commandes) = reste en stock.</p>
+    <div id="bInvList"></div>
+    <button class="btn btn-grey" onclick="bNav('bHome')">← Menu boss</button>
+  </div>
+
+  <div class="screen" id="bBenef">
+    <div class="section-title">Bénéfice du projet</div>
+    <div id="bBenefBox"></div>
+    <button class="btn btn-grey" onclick="bNav('bHome')">← Menu boss</button>
+  </div>
+
+  <div class="screen" id="bAudit">
+    <div class="section-title">Audit — contrôle</div>
+    <div id="bAuditBox"></div>
+    <button class="btn btn-grey" onclick="bNav('bHome')">← Menu boss</button>
+  </div>
+</div>
+
+<!-- overlay édition produit -->
+<div class="overlay" id="editOverlay"><div class="sheet" id="editSheet"></div></div>
+
+<script>
+// ---------- stockage ----------
+function loadJSON(k,def){ try{ var v=localStorage.getItem(k); return v?JSON.parse(v):def; }catch(e){ return def; } }
+function saveJSON(k,v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){ memoireKO(); } }
+// Vérifie que la mémoire du navigateur fonctionne (souvent bloquée quand on ouvre depuis WhatsApp)
+function memoireKO(){ var w=document.getElementById('memWarn'); if(w) w.style.display='block'; }
+function testMemoire(){ try{ localStorage.setItem('fsb_test','1'); if(localStorage.getItem('fsb_test')!=='1') throw 0; localStorage.removeItem('fsb_test'); return true; }catch(e){ return false; } }
+if(!testMemoire()) memoireKO();
+
+// --- Démarrage vierge : efface l'ancienne mémoire de test à la première ouverture de cette version ---
+var FSB_VERSION = 'vierge-2026-11-15';
+try{
+  if(localStorage.getItem('fsb_version') !== FSB_VERSION){
+    ['bar_clients','bar_table','fsb_depJour','fsb_depMois','fsb_boissonsVente','fsb_cuisine'].forEach(function(k){ try{ localStorage.removeItem(k); }catch(e){} });
+    localStorage.setItem('fsb_version', FSB_VERSION);
+  }
+}catch(e){}
+
+// ---------- MODÈLE UNIFIÉ : les PRIX viennent des dépenses journalières (achats) ----------
+// Config de VENTE des boissons (par nom) : godes/bouteille + prix de vente. L'ACHAT vient des dépenses.
+var boissonsVente = loadJSON('fsb_boissonsVente', {});
+// Plats : nom + prix de vente + ingrédients (nom référant un achat cuisine + portions qu'une unité donne)
+var cuisineDef = loadJSON('fsb_cuisine', []);
+
+// --- Prix de référence tirés des DÉPENSES JOURNALIÈRES ---
+function ingPrix(nom){ // prix d'un ingrédient (par unité) depuis l'achat cuisine
+  if(!nom) return null;
+  var f=(depJour.achatCuisine||[]).filter(function(x){ return x.produit && x.produit.toLowerCase()===nom.toLowerCase(); })[0];
+  if(!f) return null;
+  var u=f.unite||'kg', pu=Number(f.prixKilo)||0, c=Number(f.contenu)||0;
+  if(c>0) return {unite:(f.sousUnite||'pièce'), prix:pu/c, uniteAchat:u, contenu:c};
+  return {unite:u, prix:pu};
+}
+function boisAchat(nom){ // coût par bouteille d'une boisson depuis l'achat boissons
+  if(!nom) return null;
+  var f=(depJour.achatBoissons||[]).filter(function(x){ return x.boisson && x.boisson.toLowerCase()===nom.toLowerCase(); })[0];
+  if(!f || !(Number(f.btlParCaisse))) return null;
+  return {coutBtl:Math.round((Number(f.prixCaisse)||0)/(Number(f.btlParCaisse)||1)), btlParCaisse:Number(f.btlParCaisse), prixCaisse:Number(f.prixCaisse)};
+}
+function coutBoisGode(nom,godes){ var a=boisAchat(nom); if(!a||!godes) return 0; return Math.round(a.coutBtl/godes); }
+// coût d'un plat = somme (prix d'achat de l'ingrédient ÷ portions qu'une unité donne)
+function num(v){ return parseFloat(String(v==null?'':v).replace(',','.'))||0; }
+function coutRecette(ings,rend){ // coût d'UN plat
+  var t=0;
+  (ings||[]).forEach(function(g){ var ip=ingPrix(g.nom); if(!ip) return;
+    if(rend>0) t+=ip.prix*num(g.qte);              // recette du chef : quantité utilisée
+    else if(g.portions>0) t+=ip.prix/g.portions;   // ancien mode : 1 unité = X plats
+  });
+  return rend>0 ? t/rend : t;
+}
+function coutPlat(p){ return Math.round(coutRecette(p.ingredients, num(p.rendement))); }
+
+// catalogue = produits vendables (menu client), construit à partir des ventes + coûts tirés des achats
+function catalogue(){
+  var c=[];
+  Object.keys(boissonsVente).forEach(function(nom){
+    var v=boissonsVente[nom], a=boisAchat(nom), cb=a?a.coutBtl:0;
+    if(v.prixVenteBtl>0) c.push({id:'B|'+nom+'|btl', nom:nom+' (bouteille)', cat:'Boisson', prix:v.prixVenteBtl, cout:cb});
+    if(v.prixVenteGode>0) c.push({id:'B|'+nom+'|gode', nom:nom+' (verre/gode)', cat:'Boisson', prix:v.prixVenteGode, cout:coutBoisGode(nom,v.godesParBtl)});
+  });
+  cuisineDef.forEach(function(p){ if(p.prixVente>0) c.push({id:'C|'+p.nom, nom:p.nom, cat:'Cuisine', prix:p.prixVente, cout:coutPlat(p)}); });
+  return c;
+}
+function catItem(id){ return catalogue().filter(function(x){return x.id===id;})[0]; }
+function listeIngredientsAchetes(){ return (depJour.achatCuisine||[]).map(function(x){return x.produit;}).filter(Boolean); }
+function listeBoissonsAchetees(){ return (depJour.achatBoissons||[]).map(function(x){return x.boisson;}).filter(Boolean); }
+
+// ---------- état ----------
+var clients = loadJSON('bar_clients', []);
+var maTable = ""; try{ maTable=localStorage.getItem('bar_table')||""; }catch(e){}
+function save(){ saveJSON('bar_clients', clients); }
+var depJour = loadJSON('fsb_depJour', {});
+if(!depJour.achatCuisine){ depJour = {
+  achatCuisine:[],
+  achatBoissons:[],
+  transportBoisson:0, transportCuisine:0, glace:0, autre:0 }; }
+var depMois = loadJSON('fsb_depMois', {});
+var catsMois = ["Salaires serveurs","Loyer","Électricité","Eau","Internet","Autre (mois)"];
+function totalAchatStock(){
+  var t=0;
+  (depJour.achatCuisine||[]).forEach(function(x){ t+=(Number(x.prixKilo)||0)*(Number(x.kg)||0); });
+  (depJour.achatBoissons||[]).forEach(function(x){ t+=(Number(x.prixCaisse)||0)*(Number(x.nbCaisses)||0); });
+  return t;
+}
+function totalFraisJour(){ return (Number(depJour.transportBoisson)||0)+(Number(depJour.transportCuisine)||0)+(Number(depJour.glace)||0)+(Number(depJour.autre)||0); }
+function totalDepJour(){ return totalAchatStock()+totalFraisJour(); }
+
+try{ recalcAuto(); }catch(e){}
+var panier={}, genre=null, clientCourant=null;
+
+// ---------- rôles ----------
+var gerantVientDeBoss=false;
+function setRole(r){
+  if(r==='gerant') gerantVientDeBoss=false;
+  document.querySelectorAll('.role-tab').forEach(t=>t.classList.remove('active'));
+  event.currentTarget.classList.add('active');
+  showView(r);
+}
+// Boss consulte une section gérant précise, en lecture seule, sans mot de passe
+function bossVoir(screen){
+  gerantVientDeBoss=true;
+  setRoleBtn('gerant');
+  document.getElementById('gRetourBtn').textContent='← Boss';
+  document.getElementById('viewGerant').classList.add('boss-ro');
+  document.querySelectorAll('#viewBoss .gBack, #viewGerant .gBack').forEach(function(b){ b.textContent='← Menu boss'; });
+  document.getElementById('gLogin').classList.remove('active');
+  gNav(screen);
+}
+// Retour depuis un sous-écran gérant : vers le menu Boss si on vient du Boss, sinon vers le menu gérant
+function gRetour(){ if(gerantVientDeBoss) sortirGerant(); else gNav('gHome'); }
+function resetGerantLogin(){ document.getElementById('gPass').value=''; document.getElementById('viewGerant').classList.remove('boss-ro'); document.querySelectorAll('#viewGerant .screen').forEach(s=>s.classList.remove('active')); document.getElementById('gLogin').classList.add('active'); document.getElementById('gRetourBtn').textContent='← Client'; document.querySelectorAll('#viewGerant .gBack').forEach(function(b){ b.textContent='← Menu gérant'; }); }
+function sortirGerant(){
+  if(gerantVientDeBoss){ gerantVientDeBoss=false; resetGerantLogin(); setRoleBtn('boss'); bNav('bHome'); }
+  else { resetGerantLogin(); setRoleBtn('client'); }
+}
+function setRoleBtn(r){
+  document.querySelectorAll('.role-tab').forEach(function(t,i){ t.classList.toggle('active',(r==='client'&&i===0)||(r==='serveur'&&i===1)||(r==='cuisine'&&i===2)||(r==='gerant'&&i===3)||(r==='boss'&&i===4)); });
+  showView(r);
+}
+function showView(r){
+  if(r!=='gerant' && gerantVientDeBoss){ gerantVientDeBoss=false; resetGerantLogin(); }
+  document.getElementById('viewClient').classList.toggle('active', r==='client');
+  document.getElementById('viewServeur').classList.toggle('active', r==='serveur');
+  document.getElementById('viewCuisine').classList.toggle('active', r==='cuisine');
+  document.getElementById('viewGerant').classList.toggle('active', r==='gerant');
+  document.getElementById('viewBoss').classList.toggle('active', r==='boss');
+  if(r==='serveur' && srvConnecte) renderServeur();
+  if(r==='cuisine') renderCuisineOrders();
+  if(r==='client' && maTable){ retourTable(); }
+}
+
+// ---------- table ----------
+if(maTable){ document.getElementById('scTable').classList.remove('active'); document.getElementById('scTableClients').classList.add('active'); afficheTableBadge(); }
+function definirTable(){
+  var t=document.getElementById('numTable').value.trim();
+  if(!t){ alert("Entrez le numéro de table"); return; }
+  maTable=t; try{ localStorage.setItem('bar_table',t);}catch(e){}
+  afficheTableBadge(); retourTable();
+}
+function afficheTableBadge(){ var b=document.getElementById('tableBadge'); b.textContent="Table "+maTable+" ✎"; b.style.display="inline-block"; }
+function changerTable(){
+  document.getElementById('newTable').value=maTable||'';
+  montrerClient('scChangeTable');
+}
+function validerChangeTable(){
+  var t=document.getElementById('newTable').value.trim();
+  if(!t){ alert("Entrez le nouveau numéro de table"); return; }
+  maTable=t; try{ localStorage.setItem('bar_table',t); }catch(e){ memoireKO(); }
+  afficheTableBadge(); retourTable(); alert("✓ Cette tablette est maintenant la Table "+t);
+}
+function retourTable(){ if(!maTable){ montrerClient('scTable'); return; } renderTableClients(); montrerClient('scTableClients'); }
+function renderTableClients(){
+  var mes=clients.filter(c=>c.table===maTable);
+  if(mes.length===0){ document.getElementById('tableClientsList').innerHTML='<div class="empty">Aucun client pour l\'instant.<br>Touchez « Ajouter un client ».</div>'; return; }
+  var html="";
+  mes.forEach(function(c){
+    var idx=clients.indexOf(c);
+    var st=c.paid?'✓ Payé':(c.cloturee?'🔴 Clôturée':'À payer');
+    var co=c.paid?'#27ae60':(c.cloturee?'#c0392b':'#e67e22');
+    html+='<div class="tbl-client'+(c.paid?' paid':'')+'" onclick="ouvrirClient('+idx+')"><div class="info"><div class="code">'+c.code+'</div>'
+      +'<div class="sub" style="color:'+co+';font-weight:bold;">'+st+'</div></div><div class="amt">'+fbu(c.total)+'</div><div class="chev">›</div></div>';
+  });
+  document.getElementById('tableClientsList').innerHTML=html;
+}
+
+// ---------- client / menu ----------
+function ajouterClient(){ genre=null; document.getElementById('letters').value=""; document.querySelectorAll('.genre-btn').forEach(x=>x.classList.remove('sel')); montrerClient('scId'); }
+document.querySelectorAll('.genre-btn').forEach(function(b){ b.onclick=function(){ document.querySelectorAll('.genre-btn').forEach(x=>x.classList.remove('sel')); b.classList.add('sel'); genre=b.dataset.g; }; });
+function genererCode(){
+  var l=document.getElementById('letters').value.toUpperCase().trim();
+  if(l.length<2){ alert("Entrez 2 lettres"); return; } if(!genre){ alert("Choisissez le genre"); return; }
+  var c={ code:l+genre+"-"+(Math.floor(Math.random()*90)+10), table:maTable, items:{}, total:0, mode:"", paid:false };
+  clients.push(c); save(); clientCourant=c; panier={};
+  document.getElementById('choixCode').textContent=c.code; montrerClient('scChoix');
+}
+function ouvrirClient(idx){ clientCourant=clients[idx]; panier=Object.assign({}, clientCourant.items); afficheFacture(); }
+function ouvrirMenu(){ document.getElementById('menuCode').textContent=clientCourant.code; construireMenu(); montrerClient('scMenu'); document.getElementById('footerMenu').style.display="block"; }
+// menuFiltre : '' = tout · 'Boisson' = seulement les boissons · 'Cuisine' = seulement les plats
+var menuFiltre='';
+function rajouterBoisson(){ menuFiltre='Boisson'; panier=Object.assign({}, clientCourant.items); ouvrirMenu(); }
+function commanderManger(){ menuFiltre='Cuisine'; panier=Object.assign({}, clientCourant.items); ouvrirMenu(); }
+function construireMenu(){
+  var tout=catalogue(), html="", lastCat="";
+  var cat=menuFiltre ? tout.filter(function(x){ return x.cat===menuFiltre; }) : tout;
+  if(menuFiltre==='Cuisine' && cat.length===0){
+    document.getElementById('menuList').innerHTML='<div class="cat-head">🍽️ Cuisine</div><div class="empty">Aucun plat pour l\'instant. Le gérant les ajoute dans 📊 Gérant → 🍽️ Cuisine.</div>'
+      ;
+    majTotal(); return;
+  }
+  cat.forEach(function(x){
+    if(x.cat!==lastCat){ html+='<div class="cat-head"'+(x.cat==='Cuisine'?' id="catCuisine"':'')+'>'+(x.cat==='Boisson'?'🍾 Boissons':'🍽️ Cuisine')+'</div>'; lastCat=x.cat; }
+    var q=panier[x.id]||0;
+    html+='<div class="menu-item"><div class="info"><div class="name">'+x.nom+'</div><div class="price">'+fbu(x.prix)+'</div></div>'
+      +'<div class="qty"><button onclick="moins(\''+x.id+'\')">−</button><span id="q_'+cssId(x.id)+'">'+q+'</span><button onclick="plus(\''+x.id+'\')">+</button></div></div>';
+  });
+  if(!menuFiltre && cat.length>0 && !cat.some(function(x){return x.cat==='Cuisine';})){
+    html+='<div class="cat-head" id="catCuisine">🍽️ Cuisine</div><div class="empty" style="padding:16px;">Aucun plat pour l\'instant. Le gérant les ajoute dans 📊 Gérant → 🍽️ Cuisine.</div>';
+  }
+  if(cat.length===0 && menuFiltre!=='Cuisine'){
+    html='<div class="empty">🍾 Aucune boisson disponible pour l\'instant.<br><br>'
+      +'<span style="font-size:13px;">Le <b>gérant</b> doit d\'abord enregistrer les boissons achetées :<br>'
+      +'📊 Gérant → 💸 Dépenses → Achat boissons<br>(nom, prix par caisse, nombre de caisses, <b>bouteilles par caisse</b>),<br>puis appuyer sur <b>💾 Enregistrer</b>.</span></div>';
+  }
+  document.getElementById('menuList').innerHTML=html; majTotal();
+}
+function voirToutMenu(){ menuFiltre=''; construireMenu(); }
+function cssId(id){ return id.replace(/[^a-zA-Z0-9]/g,'_'); }
+function plus(id){ panier[id]=(panier[id]||0)+1; document.getElementById('q_'+cssId(id)).textContent=panier[id]; majTotal(); }
+function moins(id){ if(panier[id]>0){ panier[id]--; document.getElementById('q_'+cssId(id)).textContent=panier[id]; majTotal(); } }
+function totalPanier(){ var t=0; for(var id in panier){ var it=catItem(id); if(it) t+=(panier[id]||0)*it.prix; } return t; }
+function majTotal(){ document.getElementById('totalMenu').textContent=fbu(totalPanier()); }
+function validerCommande(){
+  if(totalPanier()===0){ alert("Choisissez au moins un produit"); return; }
+  clientCourant.items=Object.assign({}, panier); clientCourant.total=totalPanier(); save();
+  document.getElementById('footerMenu').style.display="none";
+  toast("✓ Commande enregistrée pour "+clientCourant.code); retourTable();
+}
+function toast(m){ var t=document.getElementById('toast'); if(!t){ t=document.createElement('div'); t.id='toast';
+  t.style.cssText='position:fixed;left:50%;top:70px;transform:translateX(-50%);background:#27ae60;color:#fff;padding:12px 20px;border-radius:12px;font-weight:bold;z-index:99;box-shadow:0 4px 14px rgba(0,0,0,.4);';
+  document.body.appendChild(t); } t.textContent=m; t.style.display='block'; clearTimeout(t._h); t._h=setTimeout(function(){ t.style.display='none'; },2500); }
+function afficheFacture(){
+  document.getElementById('factCode').textContent=clientCourant.code+" (Table "+clientCourant.table+")";
+  var st=document.getElementById('factStatus');
+  st.textContent=clientCourant.paid?"✓ PAYÉ":(clientCourant.cloturee?"CLÔTURÉE":"À PAYER");
+  st.className="status-pill "+(clientCourant.paid?"ok":"due");
+  var html="";
+  for(var id in clientCourant.items){ var it=catItem(id); var q=clientCourant.items[id]; if(it&&q>0){ html+='<div class="recap-line"><span>'+q+' × '+it.nom+'</span><span>'+fbu(q*it.prix)+'</span></div>'; } }
+  document.getElementById('factLines').innerHTML=html||'<div class="muted">Aucun produit</div>';
+  document.getElementById('factTotal').textContent=fbu(totalAvecCouverts(clientCourant));
+  var couverts=clients.filter(c=>c.couvrePar===clientCourant.code);
+  document.getElementById('factCouvre').textContent = couverts.length? ("Vous payez aussi pour : "+couverts.map(c=>c.code).join(", ")):"";
+  var closed=clientCourant.cloturee||clientCourant.paid;
+  document.getElementById('factClotureBanner').style.display=(clientCourant.cloturee&&!clientCourant.paid)?"block":"none";
+  ['btnRajouter','btnManger'].forEach(function(bid){ var br=document.getElementById(bid); br.disabled=closed; br.style.opacity=closed?"0.4":"1"; br.style.pointerEvents=closed?"none":"auto"; });
+  // état des plats commandés (cuisine)
+  var etat=etatCuisine(clientCourant);
+  if(etat) document.getElementById('factCouvre').innerHTML=(document.getElementById('factCouvre').textContent?document.getElementById('factCouvre').textContent+'<br>':'')+etat;
+  document.getElementById('btnCloturer').style.display=closed?"none":"block";
+  document.getElementById('btnCouvrir').style.display=clientCourant.paid?"none":"block";
+  document.getElementById('btnWeShareAmi').style.display=(clientCourant.paid||!(totalAvecCouverts(clientCourant)>0))?"none":"block";
+  montrerClient('scFacture');
+}
+function totalAvecCouverts(c){ var t=c.total||0; clients.filter(x=>x.couvrePar===c.code).forEach(function(x){ t+=x.total||0; }); return t; }
+function cloturerFacture(){ if(!confirm("Clôturer votre facture ? Vous ne pourrez plus ajouter.")) return; clientCourant.cloturee=true; save(); afficheFacture(); }
+
+// payer pour les autres (même table)
+var couvrirSel={};
+function ouvrirCouvrir(){
+  couvrirSel={};
+  var autres=clients.filter(c=>c.table===clientCourant.table && c!==clientCourant && !c.paid && !c.couvrePar);
+  if(autres.length===0){ document.getElementById('couvrirList').innerHTML='<div class="empty">Personne d\'autre à payer.</div>'; }
+  else { var html=""; autres.forEach(function(c){ var idx=clients.indexOf(c);
+    html+='<div class="tbl-client" onclick="toggleCouvrir('+idx+')" id="cv'+idx+'"><div class="info"><div class="code">'+c.code+'</div><div class="sub">à régler</div></div><div class="amt">'+fbu(c.total)+'</div><div class="chev" id="chk'+idx+'">◻</div></div>'; });
+    document.getElementById('couvrirList').innerHTML=html; }
+  document.getElementById('couvrirTotal').textContent=fbu(0); montrerClient('scCouvrir');
+}
+function toggleCouvrir(i){ couvrirSel[i]=!couvrirSel[i]; document.getElementById('chk'+i).textContent=couvrirSel[i]?"✅":"◻"; var t=0; for(var k in couvrirSel){ if(couvrirSel[k]) t+=clients[k].total; } document.getElementById('couvrirTotal').textContent=fbu(t); }
+function validerCouvrir(){ var n=0; for(var k in couvrirSel){ if(couvrirSel[k]){ clients[k].couvrePar=clientCourant.code; n++; } } save(); if(n>0) alert("✓ Vous réglez aussi "+n+" facture(s)."); afficheFacture(); }
+
+// ---------- WE SHARE ----------
+// Réseau We Share : vide au départ. Les autres bars F.styBills apparaissent ici une fois connectés à internet.
+var barsReseau = {};
+function ouvrirWeShare(){ document.getElementById('wsBar').value=""; document.getElementById('wsTableWrap').style.display="none"; document.getElementById('wsResult').innerHTML=""; montrerClient('scWeShare'); }
+function tablesDuBar(bar){ if(bar==='ici'){ var t={}; clients.filter(c=>!c.paid&&c.total>0).forEach(function(c){ (t[c.table]=t[c.table]||[]).push({code:c.code,montant:c.total,ref:clients.indexOf(c)}); }); return t; } return barsReseau[bar]||{}; }
+function wsChargeCodes(){
+  var bar=document.getElementById('wsBar').value; document.getElementById('wsResult').innerHTML="";
+  var sel=document.getElementById('wsTable'); sel.innerHTML='<option value="">— Choisir une table —</option>';
+  if(!bar){ document.getElementById('wsTableWrap').style.display="none"; return; }
+  var t=tablesDuBar(bar), nums=Object.keys(t).sort(function(a,b){return a-b;});
+  if(nums.length===0){ document.getElementById('wsTableWrap').style.display="none"; document.getElementById('wsResult').innerHTML='<div class="empty">Aucune facture à payer dans ce bar.</div>'; return; }
+  nums.forEach(function(n){ sel.innerHTML+='<option value="'+n+'">Table '+n+'</option>'; });
+  document.getElementById('wsTableWrap').style.display="block";
+}
+var wsSel={};
+function wsChargeTable(){ wsSel={}; var tn=document.getElementById('wsTable').value; if(!tn){ document.getElementById('wsResult').innerHTML=""; return; } renderWsTable(); }
+function renderWsTable(){
+  var bar=document.getElementById('wsBar').value, tn=document.getElementById('wsTable').value, liste=tablesDuBar(bar)[tn]||[];
+  var html='<div class="section-title">Table '+tn+' — cochez une ou plusieurs personnes</div>';
+  liste.forEach(function(x,i){ var s=!!wsSel[x.code];
+    html+='<div class="tbl-client" style="'+(s?'border-left-color:#4ecdc4;background:#19332f;':'')+'" onclick="wsSelect('+i+')">'
+      +'<div class="chev" style="margin:0 12px 0 0;color:'+(s?'#4ecdc4':'#6a6a7e')+';font-size:24px;">'+(s?'✅':'◻')+'</div>'
+      +'<div class="info"><div class="code">'+x.code+'</div><div class="sub" style="color:#e67e22;font-weight:bold;">Facture à régler</div></div>'
+      +'<div class="amt">'+fbu(x.montant)+'</div></div>'; });
+  var ch=liste.filter(function(c){return wsSel[c.code];});
+  if(ch.length>0){ var tot=0; ch.forEach(function(c){tot+=c.montant;});
+    html+='<div class="big-total" style="margin:16px 0 8px;">Total : '+fbu(tot)+'</div><div class="muted" style="margin-bottom:10px;">Vous payez pour : '+ch.map(c=>c.code).join(", ")+'</div>'
+      +'<button class="btn" onclick="wsPayerMulti()">📱 Payer '+ch.length+' facture(s) — '+fbu(tot)+'</button>'; }
+  document.getElementById('wsResult').innerHTML=html;
+}
+function wsSelect(i){ var bar=document.getElementById('wsBar').value, tn=document.getElementById('wsTable').value, liste=tablesDuBar(bar)[tn]||[], code=liste[i].code; if(wsSel[code])delete wsSel[code]; else wsSel[code]=true; renderWsTable(); }
+function wsPayerMulti(){
+  var bar=document.getElementById('wsBar').value, tn=document.getElementById('wsTable').value, liste=tablesDuBar(bar)[tn]||[];
+  var ch=liste.filter(function(c){return wsSel[c.code];}); if(ch.length===0)return;
+  var tot=0; ch.forEach(function(c){tot+=c.montant;}); var noms=ch.map(c=>c.code).join(", ");
+  if(!confirm("Payer "+ch.length+" facture(s) ("+noms+") pour "+fbu(tot)+" via Lumicash ?")) return;
+  if(bar==='ici'){ ch.forEach(function(c){ if(c.ref!=null&&c.ref>=0){ clients[c.ref].paid=true; clients[c.ref].mode="We Share"; } }); save(); }
+  alert("✓ "+ch.length+" facture(s) payée(s) via We Share !\n"+noms+" — "+fbu(tot)); retourTable();
+}
+
+// ---------- CUISINE ----------
+// c.prep = { idPlat : nombre déjà préparé }
+function platsCommandes(c){ var l=[]; for(var id in (c.items||{})){ if(id.indexOf('C|')===0 && c.items[id]>0){ var it=catItem(id); l.push({id:id, nom:it?it.nom:id.split('|')[1], q:c.items[id], prets:(c.prep||{})[id]||0}); } } return l; }
+function etatCuisine(c){
+  var l=platsCommandes(c); if(!l.length) return '';
+  return l.map(function(x){ return x.prets>=x.q ? ('✅ '+x.q+'× '+x.nom+' : prêt') : ('🍳 '+(x.q-x.prets)+'× '+x.nom+' : en préparation'); }).join('<br>');
+}
+function renderCuisineOrders(){
+  var html='';
+  clients.forEach(function(c,idx){
+    var aFaire=platsCommandes(c).filter(function(x){ return x.prets<x.q; });
+    if(!aFaire.length) return;
+    html+='<div class="client-card"><div class="top"><span class="code">Table '+c.table+' <span style="font-size:13px;color:#9a9aae;">('+c.code+')</span></span></div>';
+    aFaire.forEach(function(x){
+      html+='<div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px;"><span style="font-size:16px;">'+(x.q-x.prets)+'× '+x.nom+'</span>'
+        +'<button class="btn btn-sm" style="margin:0;" onclick="platPret('+idx+',\''+x.id.replace(/'/g,"\\'")+'\')">✓ Prêt</button></div>';
+    });
+    html+='</div>';
+  });
+  document.getElementById('cuisineOrders').innerHTML=html||'<div class="empty">Aucun plat à préparer.</div>';
+}
+function platPret(idx,id){ var c=clients[idx]; c.prep=c.prep||{}; c.prep[id]=c.items[id]; save(); renderCuisineOrders(); }
+
+// ---------- WE SHARE : faire payer un ami à distance ----------
+var barInfo = loadJSON('fsb_bar', {nom:'', marchand:'', url:''});
+function enregistrerBar(){
+  barInfo={ nom:val('barNom').trim(), marchand:val('barMarchand').trim(), url:val('barUrl').trim() };
+  saveJSON('fsb_bar',barInfo); alert("✓ Infos du bar enregistrées.");
+}
+function adresseApp(){
+  if(barInfo.url) return barInfo.url.split('?')[0];
+  var l=location.href.split('?')[0]; return /^https?:/.test(l) ? l : '';
+}
+function envoyerAmi(){
+  if(!barInfo.marchand){ alert("Le code marchand Lumicash du bar n'est pas encore enregistré.\nDemandez au gérant : 📊 Gérant → ⚙️ Infos du bar."); return; }
+  var base=adresseApp();
+  if(!base){ alert("L'app n'est pas encore en ligne : le lien ne pourra pas s'ouvrir sur le téléphone de votre ami.\nDemandez au gérant d'indiquer l'adresse en ligne (📊 Gérant → ⚙️ Infos du bar)."); return; }
+  var montant=totalAvecCouverts(clientCourant);
+  var lien=base+'?ws=1&b='+encodeURIComponent(barInfo.nom||'Bar')+'&m='+encodeURIComponent(barInfo.marchand)
+    +'&c='+encodeURIComponent(clientCourant.code)+'&a='+montant;
+  var msg="Salut ! Peux-tu payer ma consommation au bar "+(barInfo.nom||'')+" ?\n"
+    +"Mon code : "+clientCourant.code+" — Montant : "+fbu(montant)+"\n"
+    +"Paie par Lumicash, paiement marchand. Code marchand :\n"+barInfo.marchand+"\n"
+    +"Puis envoie-moi la capture. Détails ici :\n"+lien;
+  window.open('https://wa.me/?text='+encodeURIComponent(msg),'_blank');
+}
+// Page de l'ami : ouverte avec ?ws=1&b=…&m=…&c=…&a=…
+var wsParams=null;
+(function(){
+  try{ var q=new URLSearchParams(location.search); if(q.get('ws')!=='1') return;
+    wsParams={ bar:q.get('b')||'', marchand:q.get('m')||'', code:q.get('c')||'', montant:Number(q.get('a'))||0 };
+    document.querySelector('.roles').style.display='none';
+    document.querySelectorAll('.view').forEach(function(v){ v.classList.remove('active'); v.style.display='none'; });
+    document.getElementById('viewAmi').style.display='block';
+    document.getElementById('amiBar').textContent=wsParams.bar;
+    document.getElementById('amiMarchand').textContent=wsParams.marchand;
+    document.getElementById('amiMarchand2').textContent=wsParams.marchand;
+    document.getElementById('amiCode').textContent=wsParams.code;
+    document.getElementById('amiMontant').textContent=fbu(wsParams.montant);
+    document.getElementById('amiMontant2').textContent=fbu(wsParams.montant);
+    document.getElementById('amiMontantNb').textContent=String(wsParams.montant);
+  }catch(e){}
+})();
+// Copie un texte : presse-papiers moderne, sinon méthode compatible avec les vieux téléphones
+function copier(id){
+  var txt=document.getElementById(id).textContent.trim();
+  function ancienne(){ var ta=document.createElement('textarea'); ta.value=txt; ta.setAttribute('readonly',''); ta.style.position='fixed'; ta.style.opacity='0';
+    document.body.appendChild(ta); ta.select(); ta.setSelectionRange(0,999); var ok=false; try{ ok=document.execCommand('copy'); }catch(e){} document.body.removeChild(ta); return ok; }
+  var fini=function(){ toast('✓ Copié : '+txt); };
+  if(navigator.clipboard && window.isSecureContext){ navigator.clipboard.writeText(txt).then(fini, function(){ if(ancienne()) fini(); else toast('Appuyez longuement sur le numéro pour le copier'); }); }
+  else if(ancienne()) fini(); else toast('Appuyez longuement sur le numéro pour le copier');
+}
+function envoyerPreuve(){
+  var p=wsParams||{}; var msg="✅ J'ai payé ta consommation "+p.code+" ("+fbu(p.montant)+") au bar "+p.bar+" par Lumicash (code marchand "+p.marchand+"). Voici la capture du paiement.";
+  window.open('https://wa.me/?text='+encodeURIComponent(msg),'_blank');
+}
+function encaisserWeShare(i){
+  if(!confirm("Avez-vous vu la capture du paiement Lumicash (bon montant, bon code marchand) ?")) return;
+  encaisser(i,'We Share');
+}
+
+// ---------- SERVEUR ----------
+var srvConnecte=false;
+function serveurLogin(){ var n=document.getElementById('srvName').value.trim(); if(!n){alert("Entrez votre nom");return;} srvConnecte=true; document.getElementById('srvWho').textContent="— "+n; document.getElementById('srvLogin').classList.remove('active'); document.getElementById('srvOrders').classList.add('active'); renderServeur(); }
+function renderServeur(){
+  var actifs=clients.filter(c=>c.total>0);
+  if(actifs.length===0){ document.getElementById('serveurList').innerHTML='<div class="empty">Aucune commande pour l\'instant.</div>'; return; }
+  var html="";
+  actifs.forEach(function(c){
+    var realIdx=clients.indexOf(c);
+    var lignes=[]; for(var id in c.items){ var it=catItem(id); if(it&&c.items[id]>0) lignes.push(c.items[id]+'× '+it.nom); }
+    var couverts=clients.filter(x=>x.couvrePar===c.code);
+    var statut=c.paid?'✓ PAYÉ':'💰 IMPAYÉ';
+    var clotTag=(!c.paid&&c.cloturee)?' <span style="background:#c0392b;color:#fff;font-size:11px;font-weight:bold;padding:2px 8px;border-radius:10px;">🔴 Clôturée</span>':'';
+    html+='<div class="client-card'+(c.paid?' paid':'')+'"><div class="top"><span class="code">'+c.code+' <span style="font-size:13px;color:#9a9aae;">(Table '+c.table+')</span></span>'
+      +'<span class="status '+(c.paid?'ok':'due')+'">'+statut+'</span></div>'
+      +(etatCuisine(c)?('<div class="lines" style="color:#f0d080;">'+etatCuisine(c)+'</div>'):'')
+      +'<div class="lines">'+(lignes.join(' · ')||'—')+(couverts.length?(' <span style="color:#4ecdc4;">+ paie pour '+couverts.map(x=>x.code).join(', ')+'</span>'):'')+clotTag+'</div>'
+      +'<div class="amount">'+fbu(totalAvecCouverts(c))+(c.mode?(' · '+c.mode):'')+'</div><div class="card-actions">';
+    if(!c.paid && c.couvrePar){ html+='<span style="font-size:13px;color:#4ecdc4;padding:6px 0;">💳 Réglé par '+c.couvrePar+'</span>'; }
+    else if(!c.paid){ html+='<button class="btn btn-grey btn-sm" onclick="encaisser('+realIdx+',\'Cash\')">💵 Cash</button><button class="btn btn-sm" onclick="encaisser('+realIdx+',\'Lumicash\')">📱 Lumicash</button><button class="btn btn-sm btn-grey" onclick="encaisserWeShare('+realIdx+')">💳 We Share (capture)</button>'; }
+    else { html+='<button class="btn btn-outline btn-sm" onclick="serveurLibere('+realIdx+')">Libérer ce code</button>'; }
+    html+='</div></div>';
+  });
+  document.getElementById('serveurList').innerHTML=html;
+}
+function encaisser(i,mode){ clients[i].paid=true; clients[i].mode=mode; var code=clients[i].code; clients.forEach(function(c){ if(c.couvrePar===code){ c.paid=true; c.mode=mode; } }); save(); renderServeur(); }
+function serveurLibere(i){ clients.splice(i,1); save(); renderServeur(); }
+
+// ---------- GÉRANT ----------
+function gerantLogin(){ if(document.getElementById('gPass').value==="1234"){ document.getElementById('gLogin').classList.remove('active'); gNav('gHome'); } else alert("Mot de passe incorrect"); }
+function gNav(id){ document.querySelectorAll('#viewGerant .screen').forEach(s=>s.classList.remove('active')); document.getElementById(id).classList.add('active'); window.scrollTo(0,0);
+  if(id==='gBar'){ document.getElementById('barNom').value=barInfo.nom||''; document.getElementById('barMarchand').value=barInfo.marchand||''; document.getElementById('barUrl').value=barInfo.url||''; }
+  if(id==='gDash') renderGerant(); if(id==='gBoissons') renderBoissons(); if(id==='gCuisine') renderCuisine(); if(id==='gDep'){ switchDep(depTab); } if(id==='gMenuClient') renderMenuClients(); }
+function gerantReset(){ if(confirm("Effacer les ventes du jour (clients) ?")){ clients=[]; save(); alert("Ventes effacées."); } }
+
+function renderGerant(){
+  var cat=catalogue();
+  var recette=0,du=0,margeB=0,margeC=0, ventes={};
+  clients.forEach(function(c){
+    if(c.paid && c.total>0){ recette+=c.total;
+      for(var id in c.items){ var it=catItem(id); var q=c.items[id]||0; if(!it)continue;
+        ventes[it.nom]=(ventes[it.nom]||0)+q;
+        var marge=(it.prix-it.cout)*q;
+        if(it.cat==='Boisson') margeB+=marge; else margeC+=marge;
+      }
+    } else if(!c.paid && c.total>0){ du+=c.total; }
+  });
+  var fraisJour=totalFraisJour(), achatStock=totalAchatStock(), dm=somme(depMois);
+  var beneficeVentes=(margeB+margeC)-fraisJour;      // vraie rentabilité
+  var tresorerie=recette-(achatStock+fraisJour);     // argent réel du jour
+  setTxt('gRecette',fbu(recette)); setTxt('gDu',fbu(du));
+  setTxt('gMargeB',fbu(margeB)); setTxt('gMargeC',fbu(margeC));
+  setTxt('gDepJ',fbu(fraisJour)); setTxt('gDepM',fbu(dm));
+  var ne=document.getElementById('gNet'); ne.textContent=fbu(beneficeVentes); ne.style.color=beneficeVentes<0?'#e74c3c':'#4ecdc4';
+  setTxt('gNetNote','Bénéfice sur ventes = marge brute − frais du jour · 💵 Trésorerie du jour : '+fbu(tresorerie)+(tresorerie<0?' (jour de réappro — normal)':''));
+  // ventes par produit
+  var html="", maxQ=0, maxN="";
+  Object.keys(ventes).forEach(function(n){ html+='<div class="g-row"><span class="nm">'+n+'</span><span class="qt">'+ventes[n]+' vendu(s)</span></div>'; if(ventes[n]>maxQ){maxQ=ventes[n];maxN=n;} });
+  document.getElementById('gVentes').innerHTML=html||'<div class="empty">Aucune vente payée.</div>';
+  var adv=document.getElementById('gAdvice');
+  if(maxQ>0){ adv.style.display="block"; adv.innerHTML="💡 <b>Conseil :</b> "+maxN+" se vend le mieux ("+maxQ+"). Pensez à réapprovisionner."; } else adv.style.display="none";
+}
+function somme(o){ var t=0; for(var k in o){ t+=Number(o[k])||0; } return t; }
+function setTxt(id,v){ document.getElementById(id).textContent=v; }
+
+// --- Boissons : le COÛT vient de l'achat (dépenses journalières), ici on fixe seulement la VENTE ---
+function renderBoissons(){
+  recalcAuto();
+  var achetees=listeBoissonsAchetees();
+  if(achetees.length===0){ document.getElementById('boissonsList').innerHTML='<div class="empty">Aucune boisson achetée.<br>Allez dans 💸 Dépenses → Achat boissons pour en ajouter.</div>'; return; }
+  var html='<p class="muted" style="text-align:left;margin:0 0 12px;">Le coût vient des dépenses. Le prix de vente est <b>2 × le coût</b> par défaut. Pour un autre prix (arrondi, promotion…), tapez-le dans « Prix fixé ». Laissez vide pour revenir au prix automatique.</p>';
+  achetees.forEach(function(nom){
+    var a=boisAchat(nom), cb=a?a.coutBtl:0;
+    if(!boissonsVente[nom]) boissonsVente[nom]={godesParBtl:0,prixVenteBtl:0,prixVenteGode:0};
+    var v=boissonsVente[nom];
+    var cg=coutBoisGode(nom,v.godesParBtl);
+    html+='<div class="prod-card"><div class="pn">'+nom+'</div>'
+      +'<div class="pd">Coût d\'achat : <b>'+fbu(cb)+'/bouteille</b>'+(v.godesParBtl>0?(' · '+fbu(cg)+'/gode'):'')+'</div>'
+      +'<div class="field" style="margin:8px 0;"><label style="font-size:12px;">Godes / bouteille (0 si vous ne vendez pas au gode)</label><input inputmode="numeric" value="'+(v.godesParBtl||'')+'" oninput="setVente(\''+cssId(nom)+'\',\'godesParBtl\',this.value)" onchange="renderBoissons()"></div>'
+      +'<div class="row2"><div class="field" style="margin:0 0 8px;"><label style="font-size:12px;">Prix bouteille fixé (vide = auto ×2 : '+fbu(cb*2)+')</label><input inputmode="numeric" value="'+(v.prixManuelBtl||'')+'" oninput="setVente(\''+cssId(nom)+'\',\'prixManuelBtl\',this.value)" onchange="renderBoissons()"></div>'
+      +(v.godesParBtl>0?('<div class="field" style="margin:0 0 8px;"><label style="font-size:12px;">Prix gode fixé (vide = auto ×2 : '+fbu(cg*2)+')</label><input inputmode="numeric" value="'+(v.prixManuelGode||'')+'" oninput="setVente(\''+cssId(nom)+'\',\'prixManuelGode\',this.value)" onchange="renderBoissons()"></div>'):'')+'</div>'
+      +'<div class="pd" style="background:#162826;border-radius:10px;padding:10px;">💰 <b>Prix de vente '+(v.prixManuelBtl>0||v.prixManuelGode>0?'(fixé par le gérant)':'(auto ×2)')+'</b><br>Bouteille : <b style="color:#4ecdc4;">'+fbu(v.prixVenteBtl)+'</b> <span class="marge">(marge '+fbu(v.prixVenteBtl-cb)+')</span>'
+      +(v.godesParBtl>0?('<br>Gode : <b style="color:#4ecdc4;">'+fbu(v.prixVenteGode)+'</b> <span class="marge">(marge '+fbu(v.prixVenteGode-cg)+')</span>'):'')
+      +'</div></div>';
+  });
+  document.getElementById('boissonsList').innerHTML=html;
+}
+var nomParCss={};
+function setVente(cssNom,f,v){
+  // retrouver le vrai nom depuis le css
+  var nom=nomParCss[cssNom]; if(!nom){ listeBoissonsAchetees().forEach(function(n){ if(cssId(n)===cssNom) nom=n; }); nomParCss[cssNom]=nom; }
+  if(!boissonsVente[nom]) boissonsVente[nom]={godesParBtl:0,prixVenteBtl:0,prixVenteGode:0};
+  boissonsVente[nom][f]=+v||0; saveJSON('fsb_boissonsVente',boissonsVente);
+}
+
+// --- Calcul AUTOMATIQUE des prix de vente = 2 × le coût (depuis les dépenses journalières) ---
+// Appelé tout seul : au démarrage, après chaque enregistrement de dépenses, et avant chaque affichage.
+function recalcAuto(){
+  listeBoissonsAchetees().forEach(function(nom){
+    var a=boisAchat(nom), cb=a?a.coutBtl:0;
+    if(!boissonsVente[nom]) boissonsVente[nom]={godesParBtl:0,prixVenteBtl:0,prixVenteGode:0};
+    var v=boissonsVente[nom];
+    // Prix fixé par le gérant s'il existe, sinon automatique (2 × le coût)
+    v.prixVenteBtl = v.prixManuelBtl>0 ? v.prixManuelBtl : (cb>0 ? cb*2 : 0);
+    v.prixVenteGode = (v.godesParBtl>0) ? (v.prixManuelGode>0 ? v.prixManuelGode : coutBoisGode(nom,v.godesParBtl)*2) : 0;
+  });
+  saveJSON('fsb_boissonsVente',boissonsVente);
+  cuisineDef.forEach(function(p){ var cout=coutPlat(p); p.prixVente = p.prixManuel>0 ? p.prixManuel : (cout>0 ? cout*2 : 0); });
+  saveJSON('fsb_cuisine',cuisineDef);
+}
+
+// --- Menu à présenter aux clients (prix ×2) ---
+function renderMenuClients(){
+  recalcAuto();
+  var cb=listeBoissonsAchetees(), html='';
+  // Boissons
+  html+='<div class="prod-card"><div class="pn">🍾 Boissons</div>';
+  if(cb.length===0){ html+='<div class="muted" style="text-align:left;">Aucune boisson achetée.</div>'; }
+  else {
+    cb.forEach(function(nom){
+      var a=boisAchat(nom), cbtl=a?a.coutBtl:0;
+      var v=boissonsVente[nom]||{godesParBtl:0,prixVenteBtl:0,prixVenteGode:0};
+      var pBtl = v.prixVenteBtl>0 ? v.prixVenteBtl : cbtl*2;
+      html+='<div class="g-row"><span class="nm">'+nom+' (bouteille)</span><span class="mt" style="color:#4ecdc4;font-weight:bold;">'+fbu(pBtl)+'</span></div>';
+      if(v.godesParBtl>0){
+        var cg=coutBoisGode(nom,v.godesParBtl);
+        var pG = v.prixVenteGode>0 ? v.prixVenteGode : cg*2;
+        html+='<div class="g-row"><span class="nm" style="padding-left:12px;color:#c5c5d5;">— '+nom+' (gode)</span><span class="mt" style="color:#4ecdc4;font-weight:bold;">'+fbu(pG)+'</span></div>';
+      }
+    });
+  }
+  html+='</div>';
+  // Cuisine
+  html+='<div class="prod-card"><div class="pn">🍽️ Cuisine</div>';
+  if(cuisineDef.length===0){ html+='<div class="muted" style="text-align:left;">Aucun plat.</div>'; }
+  else {
+    cuisineDef.forEach(function(p){
+      var cout=coutPlat(p);
+      var prix = p.prixVente>0 ? p.prixVente : cout*2;
+      html+='<div class="g-row"><span class="nm">'+p.nom+'</span><span class="mt" style="color:#4ecdc4;font-weight:bold;">'+fbu(prix)+'</span></div>';
+    });
+  }
+  html+='</div>';
+  document.getElementById('menuClientList').innerHTML=html;
+}
+
+// --- Cuisine ---
+function renderCuisine(){
+  recalcAuto();
+  var html='<p class="muted" style="text-align:left;margin:0 0 12px;">Le coût vient des ingrédients achetés (dépenses). Le prix de vente est <b>2 × le coût</b> par défaut, ou le prix fixé par le gérant (bouton Modifier).</p>';
+  cuisineDef.forEach(function(p,i){
+    var cout=coutPlat(p);
+    var detail=(p.ingredients||[]).map(function(g){ var ip=ingPrix(g.nom); var pr=ip?ip.prix:0; var u=ip?ip.unite:'';
+      if(num(p.rendement)>0) return g.nom+' : '+num(g.qte)+' '+u+' × '+fbu(pr)+'/'+u+' = '+fbu(pr*num(g.qte));
+      return g.nom+' : '+fbu(pr)+'/'+u+' → '+g.portions+' plat(s) = '+fbu(g.portions>0?pr/g.portions:0)+'/plat'; }).join('<br>')
+      +(num(p.rendement)>0?'<br>Recette pour <b>'+num(p.rendement)+' plat(s)</b>':'');
+    html+='<div class="prod-card"><div class="pn">'+p.nom+'</div>'
+      +'<div class="pd">'+(detail||'(pas d\'ingrédients)')+'<br>Coût total du plat : <b>'+fbu(cout)+'</b> · Prix de vente : '+fbu(p.prixVente)+'<br><span class="marge">Marge : '+fbu(p.prixVente-cout)+'</span></div>'
+      +'<div style="margin-top:10px;display:flex;gap:8px;"><button class="btn btn-sm btn-grey gWrite" onclick="editPlat('+i+')">Modifier</button>'
+      +'<button class="btn btn-sm btn-red gWrite" onclick="supPlat('+i+')">Supprimer</button></div></div>';
+  });
+  document.getElementById('cuisineList').innerHTML=html;
+}
+var editIng=[];
+function editPlat(i){
+  var p = i>=0 ? cuisineDef[i] : {nom:"",prixVente:0,ingredients:[]};
+  editIng = JSON.parse(JSON.stringify(p.ingredients||[]));
+  editIng.forEach(function(g){ if(g.qte==null) g.qte = g.portions>0 ? Math.round(1000/g.portions)/1000 : 0; });
+  var rend = num(p.rendement) || 1;
+  document.getElementById('editSheet').innerHTML =
+    '<h2 style="margin-bottom:14px;">'+(i>=0?'Modifier le plat':'Nouveau plat')+'</h2>'
+    +fld('Nom du plat (ex : Brochettes)','ep_nom',p.nom,'text')
+    +'<div style="background:#1a2e28;border-left:4px solid #27ae60;border-radius:10px;padding:10px;margin-bottom:12px;font-size:13px;color:#c5e8d5;">👨‍🍳 Recette donnée par le chef. Exemple : <b>1 kg de bœuf + 2 oignons + 0,1 litre d\'huile = 6 brochettes</b>.</div>'
+    +'<div class="field"><label>Cette recette donne combien de plats ?</label><input id="ep_rend" inputmode="decimal" value="'+rend+'" oninput="majCoutPlat()"></div>'
+    +'<div class="section-title" style="margin-top:6px;">Ingrédients de la recette (choisis dans les achats)</div>'
+    +'<div id="ingList"></div>'
+    +'<button class="btn btn-grey btn-sm" style="width:100%;" onclick="addIng()">+ Ajouter un ingrédient</button>'
+    +'<div class="g-row" style="margin-top:12px;"><span class="nm" style="font-weight:bold;">Coût d\'un plat</span><span class="mt" id="ep_cout">0 FBu</span></div>'
+    +'<div class="g-row"><span class="nm" style="font-weight:bold;">Prix de vente (auto ×2)</span><span class="mt" id="ep_vente_auto" style="color:#4ecdc4;">0 FBu</span></div>'
+    +fld('Prix de vente fixé (vide = auto ×2)','ep_prix',p.prixManuel||'','number')
+    +'<button class="btn" onclick="savePlat('+i+')">💾 Enregistrer</button>'
+    +'<button class="btn btn-grey" onclick="fermerEdit()">Annuler</button>';
+  renderIng();
+  document.getElementById('editOverlay').style.display="flex";
+}
+function ingredientOptions(sel){
+  var liste=listeIngredientsAchetes(), h='<option value="">— Choisir —</option>';
+  liste.forEach(function(n){ h+='<option value="'+n.replace(/"/g,'')+'"'+(n===sel?' selected':'')+'>'+n+'</option>'; });
+  return h;
+}
+function renderIng(){
+  var html="";
+  editIng.forEach(function(g,k){
+    var ip=ingPrix(g.nom); var pr=ip?ip.prix:0; var u=ip?ip.unite:'';
+    html+='<div style="background:#1c1c2e;border-radius:10px;padding:10px;margin-bottom:8px;">'
+      +'<div class="field" style="margin-bottom:8px;"><label style="font-size:12px;">Ingrédient (acheté)</label><select onchange="ingSet('+k+',\'nom\',this.value)">'+ingredientOptions(g.nom)+'</select></div>'
+      +(ip&&ip.contenu?'<div style="font-size:12px;color:#9a9aae;margin-bottom:6px;">Acheté par '+ip.uniteAchat+' (1 '+ip.uniteAchat+' = '+ip.contenu+' '+u+') → quantité en <b>'+u+'</b></div>':'')
+      +'<div class="row2"><div class="field" style="margin-bottom:0;"><label style="font-size:12px;">Prix d\'achat (auto)</label><input value="'+(ip?fbu(pr)+'/'+u:'—')+'" disabled style="opacity:.7;"></div>'
+      +'<div class="field" style="margin-bottom:0;"><label style="font-size:12px;">Quantité utilisée'+(u?' ('+u+')':'')+'</label><input inputmode="decimal" oninput="ingQte('+k+',this.value)" value="'+(g.qte||'')+'"></div></div>'
+      +'<div style="display:flex;justify-content:space-between;align-items:center;margin-top:6px;"><span class="mt" id="ingMt'+k+'">'+fbu(pr*num(g.qte))+'</span>'
+      +'<button class="btn btn-sm btn-red" style="margin:0;" onclick="delIng('+k+')">Retirer</button></div></div>';
+  });
+  if(listeIngredientsAchetes().length===0){
+    html='<div style="background:#3a2a1a;border-left:4px solid #e67e22;border-radius:10px;padding:12px;margin-bottom:8px;font-size:13px;color:#f0d8b0;">⚠️ Aucun ingrédient acheté pour l\'instant.<br>Annulez, puis allez dans <b>💸 Dépenses → Achat cuisine</b> pour enregistrer le bœuf, les oignons, l\'huile… avec leurs prix. Revenez ensuite ici.</div>'+html;
+  } else if(editIng.length===0){
+    html='<div class="muted" style="text-align:left;margin:0 0 8px;">👇 Touchez « + Ajouter un ingrédient », choisissez-le dans la liste, puis tapez la quantité utilisée.</div>';
+  }
+  document.getElementById('ingList').innerHTML=html;
+  majCoutPlat();
+}
+function addIng(){ editIng.push({nom:"",qte:0}); renderIng(); }
+// saisie de quantité : on met à jour les totaux SANS redessiner (le clavier reste ouvert)
+function ingQte(k,v){ editIng[k].qte=num(v); var ip=ingPrix(editIng[k].nom); var e=document.getElementById('ingMt'+k); if(e) e.textContent=fbu((ip?ip.prix:0)*num(v)); majCoutPlat(); }
+function delIng(k){ editIng.splice(k,1); renderIng(); }
+function ingSet(k,f,v){ editIng[k][f] = (f==='nom')? v : (+v||0); renderIng(); }
+function majCoutPlat(){ var r=document.getElementById('ep_rend'); var rend=r?num(r.value):1; var t=Math.round(coutRecette(editIng, rend>0?rend:1)); document.getElementById('ep_cout').textContent=fbu(t); var va=document.getElementById('ep_vente_auto'); if(va) va.textContent=fbu(t*2); }
+function savePlat(i){
+  var p={ nom:val('ep_nom').trim(), prixVente:0, prixManuel:Number(val('ep_prix'))||0, rendement:num(val('ep_rend'))||1, ingredients:editIng.filter(function(g){return g.nom;}) };
+  if(!p.nom){ alert("Entrez le nom du plat"); return; }
+  if(i>=0) cuisineDef[i]=p; else cuisineDef.push(p);
+  recalcAuto(); saveJSON('fsb_cuisine',cuisineDef); fermerEdit(); renderCuisine();
+}
+function supPlat(i){ if(confirm("Supprimer "+cuisineDef[i].nom+" ?")){ cuisineDef.splice(i,1); saveJSON('fsb_cuisine',cuisineDef); renderCuisine(); } }
+
+// --- Dépenses ---
+var depTab='J';
+function switchDep(t){ depTab=t; document.getElementById('tabJ').classList.toggle('active',t==='J'); document.getElementById('tabM').classList.toggle('active',t==='M'); renderDepFields(); }
+function renderDepFields(){ if(depTab==='J') renderDepJour(); else renderDepMois(); }
+
+// unités disponibles pour les ingrédients
+var UNITES = ["kg","litre","bouteille","sac","paquet","pièce","bidon","carton","caisse"];
+function uniteOptions(sel){ return UNITES.map(function(u){ return '<option value="'+u+'"'+(u===sel?' selected':'')+'>'+u+'</option>'; }).join(''); }
+
+// ---- Dépenses journalières détaillées ----
+function renderDepJour(){
+  if(!depJour.achatCuisine) depJour={achatCuisine:[],achatBoissons:[],transportBoisson:0,transportCuisine:0,glace:0,autre:0};
+  var h="";
+  // Achat cuisine
+  h+='<div class="cat-head">🍽️ Achat cuisine (ingrédients)</div>';
+  depJour.achatCuisine.forEach(function(x,k){
+    var u=x.unite||'kg';
+    h+='<div style="background:#1c1c2e;border-radius:10px;padding:10px;margin-bottom:8px;">'
+      +'<div class="row2"><div class="field" style="margin-bottom:8px;"><label style="font-size:12px;">Produit / ingrédient</label><input oninput="djSet(\'achatCuisine\','+k+',\'produit\',this.value)" value="'+(x.produit||'')+'"></div>'
+      +'<div class="field" style="margin-bottom:8px;"><label style="font-size:12px;">Unité</label><select onchange="djSet(\'achatCuisine\','+k+',\'unite\',this.value);renderDepJour();">'+uniteOptions(u)+'</select></div></div>'
+      +'<div class="row2"><div class="field" style="margin-bottom:0;"><label style="font-size:12px;">Prix par '+u+'</label><input inputmode="numeric" oninput="djSet(\'achatCuisine\','+k+',\'prixKilo\',this.value)" value="'+(x.prixKilo||'')+'"></div>'
+      +'<div class="field" style="margin-bottom:0;"><label style="font-size:12px;">Nombre de '+u+'</label><input inputmode="numeric" oninput="djSet(\'achatCuisine\','+k+',\'kg\',this.value)" value="'+(x.kg||'')+'"></div></div>'
+      +'<div style="background:#15151f;border-radius:8px;padding:8px;margin-top:8px;"><div style="font-size:12px;color:#9a9aae;margin-bottom:6px;">Facultatif : ce que contient 1 '+u+' (pour les recettes du chef)</div>'
+      +'<div class="row2"><div class="field" style="margin-bottom:0;"><label style="font-size:12px;">1 '+u+' contient combien ?</label><input inputmode="decimal" placeholder="ex : 10" oninput="djSet(\'achatCuisine\','+k+',\'contenu\',this.value)" value="'+(x.contenu||'')+'"></div>'
+      +'<div class="field" style="margin-bottom:0;"><label style="font-size:12px;">de quoi ? (sous-unité)</label><input placeholder="ex : oignons, cubes" oninput="djSet(\'achatCuisine\','+k+',\'sousUnite\',this.value)" value="'+(x.sousUnite||'')+'"></div></div>'
+      +((Number(x.contenu)>0)?'<div style="font-size:12px;color:#4ecdc4;margin-top:6px;">= '+fbu((Number(x.prixKilo)||0)/Number(x.contenu))+' par '+(x.sousUnite||'pièce')+'</div>':'')+'</div>'
+      +'<div style="display:flex;justify-content:space-between;align-items:center;margin-top:6px;"><span class="mt" id="mtC'+k+'">'+fbu((Number(x.prixKilo)||0)*(Number(x.kg)||0))+'</span>'
+      +'<button class="btn btn-sm btn-red gWrite" style="margin:0;" onclick="djDel(\'achatCuisine\','+k+')">Retirer</button></div></div>';
+  });
+  h+='<button class="btn btn-grey btn-sm gWrite" style="width:100%;" onclick="djAdd(\'achatCuisine\')">+ Ajouter un ingrédient</button>';
+  // Achat boissons
+  h+='<div class="cat-head">🍾 Achat boissons</div>';
+  depJour.achatBoissons.forEach(function(x,k){
+    h+='<div style="background:#1c1c2e;border-radius:10px;padding:10px;margin-bottom:8px;">'
+      +'<div class="field" style="margin-bottom:8px;"><label style="font-size:12px;">Sorte de boisson</label><input oninput="djSet(\'achatBoissons\','+k+',\'boisson\',this.value)" value="'+(x.boisson||'')+'"></div>'
+      +'<div class="row2"><div class="field" style="margin-bottom:8px;"><label style="font-size:12px;">Prix / caisse ou carton</label><input inputmode="numeric" oninput="djSet(\'achatBoissons\','+k+',\'prixCaisse\',this.value)" value="'+(x.prixCaisse||'')+'"></div>'
+      +'<div class="field" style="margin-bottom:8px;"><label style="font-size:12px;">Nombre de caisses</label><input inputmode="numeric" oninput="djSet(\'achatBoissons\','+k+',\'nbCaisses\',this.value)" value="'+(x.nbCaisses||'')+'"></div></div>'
+      +'<div class="field" style="margin-bottom:0;"><label style="font-size:12px;">Bouteilles par caisse/carton</label><input inputmode="numeric" oninput="djSet(\'achatBoissons\','+k+',\'btlParCaisse\',this.value)" value="'+(x.btlParCaisse||'')+'"></div>'
+      +'<div style="display:flex;justify-content:space-between;align-items:center;margin-top:6px;"><span class="mt" id="mtB'+k+'">'+fbu((Number(x.prixCaisse)||0)*(Number(x.nbCaisses)||0))+'</span>'
+      +'<button class="btn btn-sm btn-red gWrite" style="margin:0;" onclick="djDel(\'achatBoissons\','+k+')">Retirer</button></div></div>';
+  });
+  h+='<button class="btn btn-grey btn-sm gWrite" style="width:100%;" onclick="djAdd(\'achatBoissons\')">+ Ajouter une boisson</button>';
+  // Transport + glace + autre
+  h+='<div class="cat-head">🚚 Transport & autres</div>';
+  h+='<div class="field"><label>Transport boissons</label><input inputmode="numeric" value="'+(depJour.transportBoisson||'')+'" oninput="djFix(\'transportBoisson\',this.value)"></div>';
+  h+='<div class="field"><label>Transport aliments cuisine</label><input inputmode="numeric" value="'+(depJour.transportCuisine||'')+'" oninput="djFix(\'transportCuisine\',this.value)"></div>';
+  h+='<div class="field"><label>Glace</label><input inputmode="numeric" value="'+(depJour.glace||'')+'" oninput="djFix(\'glace\',this.value)"></div>';
+  h+='<div class="field"><label>Autre dépense du jour</label><input inputmode="numeric" value="'+(depJour.autre||'')+'" oninput="djFix(\'autre\',this.value)"></div>';
+  document.getElementById('depFields').innerHTML=h;
+  majDepSum();
+}
+function djSet(liste,k,f,v){
+  depJour[liste][k][f]=(f==='produit'||f==='boisson'||f==='unite'||f==='sousUnite')?v:(parseFloat(String(v).replace(',','.'))||0);
+  var x=depJour[liste][k];
+  var mt=document.getElementById((liste==='achatCuisine'?'mtC':'mtB')+k);
+  if(mt) mt.textContent=fbu(liste==='achatCuisine'?((Number(x.prixKilo)||0)*(Number(x.kg)||0)):((Number(x.prixCaisse)||0)*(Number(x.nbCaisses)||0)));
+  majDepSum(); autoSaveJour();
+}
+// Sauvegarde automatique : les boissons saisies apparaissent tout de suite au menu client
+function autoSaveJour(){ saveJSON('fsb_depJour',depJour); try{ recalcAuto(); }catch(e){} }
+function djFix(f,v){ depJour[f]=+v||0; majDepSum(); autoSaveJour(); }
+function djAdd(liste){ if(liste==='achatCuisine') depJour.achatCuisine.push({produit:"",unite:"kg",prixKilo:0,kg:0}); else depJour.achatBoissons.push({boisson:"",prixCaisse:0,nbCaisses:0,btlParCaisse:0}); autoSaveJour(); renderDepJour(); }
+function djDel(liste,k){ depJour[liste].splice(k,1); autoSaveJour(); renderDepJour(); }
+
+// ---- Dépenses mensuelles (simples) ----
+function renderDepMois(){
+  var html="";
+  catsMois.forEach(function(c,i){ var v=depMois[c]!=null?depMois[c]:""; html+='<div class="field"><label>'+c+'</label><input id="dm'+i+'" inputmode="numeric" placeholder="0" value="'+v+'" oninput="majDepSum()"></div>'; });
+  document.getElementById('depFields').innerHTML=html; majDepSum();
+}
+function majDepSum(){
+  var t = depTab==='J' ? totalDepJour() : (function(){ var s=0; catsMois.forEach(function(c,i){ var e=document.getElementById('dm'+i); if(e) s+=Number(e.value)||0; }); return s; })();
+  document.getElementById('depSum').textContent=fbu(t);
+}
+function enregistrerDep(){
+  if(depTab==='J'){ saveJSON('fsb_depJour',depJour); recalcAuto();
+    var incompl=(depJour.achatBoissons||[]).filter(function(x){ return x.boisson && !(Number(x.prixCaisse)>0 && Number(x.btlParCaisse)>0); }).map(function(x){return x.boisson;});
+    if(incompl.length){ alert("⚠️ Ces boissons n'apparaîtront PAS au menu client, il manque le prix par caisse ou le nombre de bouteilles par caisse :\n- "+incompl.join("\n- ")); return; } }
+  else { var data={}; catsMois.forEach(function(c,i){ var n=Number(document.getElementById('dm'+i).value)||0; if(n>0) data[c]=n; }); depMois=data; saveJSON('fsb_depMois',depMois); }
+  alert("✓ Dépenses "+(depTab==='J'?'journalières':'mensuelles')+" enregistrées. Les prix de vente sont calculés automatiquement (×2).");
+}
+
+// ---------- BOSS (patron) ----------
+function bossLogin(){ if(document.getElementById('bPass').value==="0000"){ document.getElementById('bLogin').classList.remove('active'); bNav('bHome'); } else alert("Mot de passe incorrect"); }
+function bNav(id){ document.querySelectorAll('#viewBoss .screen').forEach(s=>s.classList.remove('active')); document.getElementById(id).classList.add('active'); window.scrollTo(0,0);
+  if(id==='bClients') renderBossClients(); if(id==='bServeur') renderBossServeur(); if(id==='bGerant') renderBossGerant(); if(id==='bInv') renderInventaire(); if(id==='bBenef') renderBenefice(); if(id==='bAudit') renderAudit(); }
+
+// --- chiffres partagés (calculés depuis les clients + dépenses) ---
+function bossStats(){
+  recalcAuto();
+  var s={ recette:0, du:0, coutVendu:0, margeB:0, margeC:0, nb:0, nbPaye:0, nbImpaye:0, nbClot:0, qte:0 };
+  clients.forEach(function(c){
+    if(!(c.total>0)) return; s.nb++;
+    if(c.paid){ s.nbPaye++; s.recette+=c.total; } else { s.nbImpaye++; s.du+=c.total; if(c.cloturee) s.nbClot++; }
+    for(var id in c.items){ var it=catItem(id), q=c.items[id]||0; if(!it)continue; s.qte+=q;
+      if(c.paid){ s.coutVendu+=it.cout*q; var m=(it.prix-it.cout)*q; if(it.cat==='Boisson') s.margeB+=m; else s.margeC+=m; } }
+  });
+  s.dj=totalDepJour(); s.dm=somme(depMois);
+  s.achatStock=totalAchatStock(); s.fraisJour=totalFraisJour();
+  s.margeBrute=s.margeB+s.margeC;
+  // bénéfice sur ce qui est vendu = marge brute − frais du jour (transport, glace, autre). Hors réappro stock et hors charges mensuelles.
+  s.beneficeVentes=s.margeBrute-s.fraisJour;
+  // trésorerie du jour = argent encaissé − tout l'argent sorti aujourd'hui (stock + frais).
+  s.tresorerie=s.recette-s.dj;
+  s.net=s.beneficeVentes; // le "bénéfice" de référence = bénéfice sur les ventes
+  return s;
+}
+
+function renderBossClients(){
+  var html='', actifs=clients.filter(function(c){return c.total>0;});
+  if(actifs.length===0){ document.getElementById('bClientsList').innerHTML='<div class="empty">Aucun client aujourd\'hui.</div>'; return; }
+  actifs.forEach(function(c){
+    var lignes=[]; for(var id in c.items){ var it=catItem(id); if(it&&c.items[id]>0) lignes.push(c.items[id]+'× '+it.nom); }
+    var st=c.paid?'✓ Payé'+(c.mode?(' ('+c.mode+')'):''):(c.cloturee?'🔴 Clôturée — à encaisser':'À payer');
+    var co=c.paid?'#27ae60':(c.cloturee?'#c0392b':'#e67e22');
+    html+='<div class="prod-card"><div style="display:flex;justify-content:space-between;align-items:center;"><div class="pn">'+c.code+' <span style="font-size:12px;color:#9a9aae;font-weight:normal;">Table '+c.table+'</span></div><div style="font-weight:bold;color:#4ecdc4;">'+fbu(c.total)+'</div></div>'
+      +'<div class="pd" style="margin-top:4px;">'+(lignes.join(' · ')||'(vide)')+'</div>'
+      +'<div class="pd" style="color:'+co+';font-weight:bold;margin-top:4px;">'+st+(c.couvrePar?(' · 💳 réglé par '+c.couvrePar):'')+'</div></div>';
+  });
+  document.getElementById('bClientsList').innerHTML=html;
+}
+
+function renderBossServeur(){
+  var actifs=clients.filter(function(c){return c.total>0;});
+  if(actifs.length===0){ document.getElementById('bServeurList').innerHTML='<div class="empty">Aucune commande.</div>'; return; }
+  var html='';
+  actifs.forEach(function(c){
+    var lignes=[]; for(var id in c.items){ var it=catItem(id); if(it&&c.items[id]>0) lignes.push(c.items[id]+'× '+it.nom); }
+    var statut=c.paid?'✓ PAYÉ':'💰 IMPAYÉ'; var co=c.paid?'#27ae60':'#e67e22';
+    html+='<div class="prod-card"><div style="display:flex;justify-content:space-between;"><span class="pn">'+c.code+' <span style="font-size:12px;color:#9a9aae;font-weight:normal;">(Table '+c.table+')</span></span><span style="color:'+co+';font-weight:bold;">'+statut+'</span></div>'
+      +'<div class="pd" style="margin-top:4px;">'+(lignes.join(' · ')||'(vide)')+'</div>'
+      +'<div class="pd" style="margin-top:4px;font-weight:bold;">'+fbu(c.total)+'</div></div>';
+  });
+  document.getElementById('bServeurList').innerHTML=html;
+}
+
+function renderBossGerant(){
+  var s=bossStats();
+  document.getElementById('bGerantBox').innerHTML=
+    bossCard('Recette encaissée', fbu(s.recette), '#4ecdc4')
+    +bossCard('Non encore payé', fbu(s.du), '#e67e22')
+    +bossCard('Marge boissons', fbu(s.margeB), '#4ecdc4')
+    +bossCard('Marge cuisine', fbu(s.margeC), '#4ecdc4')
+    +bossCard('Frais du jour', fbu(s.fraisJour), '#e67e22')
+    +bossCard('Achat stock (réappro)', fbu(s.achatStock), '#e67e22')
+    +'<div class="g-card" style="margin-top:10px;text-align:center;border:1px solid #1f6f6b;"><div class="g-label">📈 BÉNÉFICE SUR VENTES</div><div style="font-size:24px;font-weight:bold;color:'+(s.beneficeVentes<0?'#e74c3c':'#4ecdc4')+';">'+fbu(s.beneficeVentes)+'</div><div class="muted" style="margin-top:2px;">marge brute − frais du jour</div></div>'
+    +'<div class="g-card" style="margin-top:8px;text-align:center;border:1px solid #e67e22;"><div class="g-label">💵 TRÉSORERIE DU JOUR</div><div style="font-size:24px;font-weight:bold;color:'+(s.tresorerie<0?'#e74c3c':'#4ecdc4')+';">'+fbu(s.tresorerie)+'</div><div class="muted" style="margin-top:2px;">encaissé − stock − frais (voir Bénéfice du projet)</div></div>';
+}
+function bossCard(label,val,color){ return '<div class="g-row"><span class="nm">'+label+'</span><span class="mt" style="color:'+(color||'#fff')+';font-weight:bold;">'+val+'</span></div>'; }
+
+// --- INVENTAIRE : acheté vs vendu = reste ---
+function renderInventaire(){
+  recalcAuto();
+  // boissons : bouteilles achetées
+  var achat={}; (depJour.achatBoissons||[]).forEach(function(x){ if(!x.boisson)return; var btl=(Number(x.nbCaisses)||0)*(Number(x.btlParCaisse)||0); achat[x.boisson]=(achat[x.boisson]||0)+btl; });
+  // vendu (toutes commandes avec items) en bouteilles-équivalent
+  var venduBtl={}, venduGode={};
+  clients.filter(function(c){return c.total>0;}).forEach(function(c){
+    for(var id in c.items){ var q=c.items[id]||0; if(q<=0)continue; var p=id.split('|'); if(p[0]!=='B')continue; var nom=p[1];
+      if(p[2]==='btl') venduBtl[nom]=(venduBtl[nom]||0)+q; else venduGode[nom]=(venduGode[nom]||0)+q; }
+  });
+  var html='<div class="prod-card"><div class="pn">🍾 Boissons</div>';
+  var noms=Object.keys(achat); if(noms.length===0) html+='<div class="muted" style="text-align:left;">Aucun achat enregistré.</div>';
+  noms.forEach(function(nom){
+    var v=boissonsVente[nom]||{godesParBtl:0}; var gpb=v.godesParBtl||0;
+    var vb=venduBtl[nom]||0, vg=venduGode[nom]||0;
+    var vgEnBtl = gpb>0 ? (vg/gpb) : 0;
+    var venduTot = vb + vgEnBtl;
+    var reste = (achat[nom]||0) - venduTot;
+    var coul = reste<0 ? '#e74c3c' : (reste<=2 ? '#e67e22' : '#4ecdc4');
+    html+='<div class="g-row"><span class="nm">'+nom+'</span><span class="qt" style="font-size:12px;">acheté '+(achat[nom]||0)+' btl · vendu '+vb+' btl'+(vg?(' + '+vg+' godes'):'')+'</span></div>'
+      +'<div class="g-row" style="margin-top:-6px;"><span class="nm" style="color:'+coul+';font-weight:bold;">→ Reste</span><span class="mt" style="color:'+coul+';font-weight:bold;">'+(Math.round(reste*10)/10)+' bouteille(s)</span></div>';
+  });
+  html+='</div>';
+  // cuisine : plats vendus
+  var platVendu={};
+  clients.filter(function(c){return c.total>0;}).forEach(function(c){ for(var id in c.items){ var q=c.items[id]||0; if(q<=0)continue; var p=id.split('|'); if(p[0]!=='C')continue; platVendu[p[1]]=(platVendu[p[1]]||0)+q; } });
+  html+='<div class="prod-card"><div class="pn">🍽️ Cuisine (plats vendus)</div>';
+  if(cuisineDef.length===0) html+='<div class="muted" style="text-align:left;">Aucun plat.</div>';
+  cuisineDef.forEach(function(p){ html+='<div class="g-row"><span class="nm">'+p.nom+'</span><span class="mt">'+(platVendu[p.nom]||0)+' vendu(s)</span></div>'; });
+  html+='</div>';
+  document.getElementById('bInvList').innerHTML=html;
+}
+
+// --- BÉNÉFICE DU PROJET : 2 notions distinctes ---
+function renderBenefice(){
+  var s=bossStats();
+  var html='';
+
+  // CARTE 1 : bénéfice sur ce qui est vendu (vraie rentabilité)
+  html+='<div class="g-card" style="text-align:center;border:1px solid #1f6f6b;"><div class="g-label">📈 BÉNÉFICE SUR CE QUI EST VENDU</div>'
+    +'<div style="font-size:30px;font-weight:bold;color:'+(s.beneficeVentes<0?'#e74c3c':'#4ecdc4')+';">'+fbu(s.beneficeVentes)+'</div>'
+    +'<div class="muted" style="margin-top:4px;">La vraie rentabilité : ce que rapportent les produits vendus.</div></div>';
+  html+='<div style="margin:8px 0 18px;">'
+    +bossCard('Recette (ventes payées)', fbu(s.recette), '#4ecdc4')
+    +bossCard('− Coût des produits vendus', fbu(s.coutVendu), '#e67e22')
+    +bossCard('= Marge brute', fbu(s.margeBrute), '#4ecdc4')
+    +bossCard('− Frais du jour (transport, glace…)', fbu(s.fraisJour), '#e67e22')
+    +'<div class="g-row" style="border-top:1px solid #2a2a3e;margin-top:6px;padding-top:10px;"><span class="nm" style="font-weight:bold;">= Bénéfice sur ventes</span><span class="mt" style="font-weight:bold;color:'+(s.beneficeVentes<0?'#e74c3c':'#4ecdc4')+';">'+fbu(s.beneficeVentes)+'</span></div>'
+    +'</div>';
+
+  // CARTE 2 : trésorerie du jour (argent réel)
+  html+='<div class="g-card" style="text-align:center;border:1px solid #e67e22;"><div class="g-label">💵 TRÉSORERIE DU JOUR</div>'
+    +'<div style="font-size:30px;font-weight:bold;color:'+(s.tresorerie<0?'#e74c3c':'#4ecdc4')+';">'+fbu(s.tresorerie)+'</div>'
+    +'<div class="muted" style="margin-top:4px;">Argent réellement entré − sorti aujourd\'hui.</div></div>';
+  html+='<div style="margin:8px 0 6px;">'
+    +bossCard('Argent encaissé', fbu(s.recette), '#4ecdc4')
+    +bossCard('− Achat du stock (réappro)', fbu(s.achatStock), '#e67e22')
+    +bossCard('− Frais du jour', fbu(s.fraisJour), '#e67e22')
+    +'<div class="g-row" style="border-top:1px solid #2a2a3e;margin-top:6px;padding-top:10px;"><span class="nm" style="font-weight:bold;">= Solde de caisse du jour</span><span class="mt" style="font-weight:bold;color:'+(s.tresorerie<0?'#e74c3c':'#4ecdc4')+';">'+fbu(s.tresorerie)+'</span></div>'
+    +'</div>';
+  if(s.tresorerie<0 && s.achatStock>0) html+='<div class="muted" style="text-align:left;margin-top:4px;">💡 Trésorerie négative = jour de réapprovisionnement. Tu as acheté du stock ('+fbu(s.achatStock)+') qui resservira les jours suivants. Ce n\'est pas une perte.</div>';
+
+  // charges mensuelles séparées
+  if(s.dm>0) html+='<div class="muted" style="text-align:left;margin-top:14px;border-top:1px solid #2a2a3e;padding-top:10px;">🏠 Charges fixes du mois (loyer, salaires…) : <b>'+fbu(s.dm)+'</b> — à couvrir sur l\'ensemble du mois, pas sur une seule journée.</div>';
+  if(s.du>0) html+='<div class="muted" style="text-align:left;margin-top:8px;">⏳ Non encore encaissé : '+fbu(s.du)+' ('+s.nbImpaye+' client(s)). Compté une fois payé.</div>';
+
+  document.getElementById('bBenefBox').innerHTML=html;
+}
+
+// --- AUDIT : contrôle & anomalies ---
+function renderAudit(){
+  recalcAuto();
+  var s=bossStats();
+  var html='';
+  html+='<div class="prod-card"><div class="pn">Résumé du jour</div>'
+    +bossCard('Clients total', s.nb, '#fff')
+    +bossCard('Payés', s.nbPaye, '#27ae60')
+    +bossCard('Non payés', s.nbImpaye, '#e67e22')
+    +bossCard('Produits vendus (unités)', s.qte, '#fff')
+    +bossCard('Encaissé', fbu(s.recette), '#4ecdc4')
+    +bossCard('À encaisser', fbu(s.du), '#e67e22')
+    +'</div>';
+  // alertes
+  var alertes=[];
+  if(s.nbClot>0) alertes.push('🔴 '+s.nbClot+' facture(s) clôturée(s) non encaissée(s) — à vérifier avec le serveur.');
+  // stock négatif = vendu plus que acheté
+  var achat={}; (depJour.achatBoissons||[]).forEach(function(x){ if(!x.boisson)return; achat[x.boisson]=(achat[x.boisson]||0)+(Number(x.nbCaisses)||0)*(Number(x.btlParCaisse)||0); });
+  var venduBtl={}, venduGode={};
+  clients.filter(function(c){return c.total>0;}).forEach(function(c){ for(var id in c.items){ var q=c.items[id]||0; if(q<=0)continue; var p=id.split('|'); if(p[0]!=='B')continue; if(p[2]==='btl') venduBtl[p[1]]=(venduBtl[p[1]]||0)+q; else venduGode[p[1]]=(venduGode[p[1]]||0)+q; } });
+  Object.keys(venduBtl).concat(Object.keys(venduGode)).forEach(function(nom){
+    var v=boissonsVente[nom]||{godesParBtl:0}; var gpb=v.godesParBtl||0;
+    var vt=(venduBtl[nom]||0)+(gpb>0?((venduGode[nom]||0)/gpb):0);
+    if(vt > (achat[nom]||0)+0.01) alertes.push('⚠️ '+nom+' : vendu plus que acheté (vendu ≈ '+(Math.round(vt*10)/10)+' btl, acheté '+(achat[nom]||0)+'). Stock ou achat à vérifier.');
+  });
+  if(s.net<0) alertes.push('⚠️ Bénéfice négatif : les dépenses dépassent les marges aujourd\'hui.');
+  html+='<div class="prod-card"><div class="pn">Alertes</div>';
+  if(alertes.length===0) html+='<div class="pd" style="color:#27ae60;">✓ Aucune anomalie détectée.</div>';
+  else alertes.forEach(function(a){ html+='<div class="pd" style="margin-bottom:8px;">'+a+'</div>'; });
+  html+='</div>';
+  document.getElementById('bAuditBox').innerHTML=html;
+}
+
+// --- helpers overlay/form ---
+function fld(label,id,v,type){ return '<div class="field"><label>'+label+'</label><input id="'+id+'" type="'+(type||'text')+'" value="'+(v!=null?v:'')+'" '+(type==='number'?'inputmode="numeric"':'')+'></div>'; }
+function opt(v,sel){ return '<option value="'+v+'"'+(v===sel?' selected':'')+'>'+v+'</option>'; }
+function val(id){ return document.getElementById(id).value; }
+function fermerEdit(){ document.getElementById('editOverlay').style.display="none"; }
+
+// ---------- utils ----------
+function montrerClient(id){ if(id!=='scMenu'){ var f=document.getElementById('footerMenu'); if(f) f.style.display='none'; } document.querySelectorAll('#viewClient .screen').forEach(s=>s.classList.remove('active')); document.getElementById(id).classList.add('active'); window.scrollTo(0,0); }
+function fbu(n){ return Math.round(n).toLocaleString('fr-FR').replace(/ /g,' ')+" FBu"; }
+</script>
+</body>
+</html>
