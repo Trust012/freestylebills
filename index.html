@@ -121,6 +121,8 @@
   </div>
 </div>
 
+<div id="netWarn" style="display:none;background:#3a2a1a;color:#f0d8b0;padding:8px 14px;font-size:13px;border-bottom:2px solid #e67e22;">
+  📡 <b>Pas de connexion au serveur.</b> Vérifiez internet : les commandes ne sont pas envoyées.</div>
 <div id="memWarn" style="display:none;background:#3a1a1a;color:#f0c0c0;padding:10px 14px;font-size:13px;border-bottom:2px solid #c0392b;">
   ⚠️ <b>Mémoire désactivée</b> : ce fichier est ouvert depuis WhatsApp, rien ne sera gardé (boissons, commandes). Enregistrez-le d'abord dans <b>Téléchargements</b>, puis ouvrez-le avec <b>Chrome</b>.</div>
 <div class="roles">
@@ -136,7 +138,18 @@
   <div class="header"><h1>🍺 F.styBills</h1>
     <div class="table-badge" id="tableBadge" style="display:none;cursor:pointer;" onclick="changerTable()"></div></div>
 
-  <div class="screen active" id="scTable">
+  <div class="screen" id="scBar">
+    <div class="id-box">
+      <div style="font-size:34px;font-weight:800;color:#1f6f6b;">F.styBills</div>
+      <div style="font-size:12px;color:#6a6a7e;margin-bottom:22px;">( FreestyleBills )</div>
+      <h2>Identifiant du bar</h2>
+      <p>À faire une seule fois sur cette tablette. Demandez l'identifiant à GARAHELP.</p>
+      <div class="field"><input id="barIdInput" placeholder="ex : demo" autocomplete="off" autocapitalize="none" style="text-align:center;font-size:20px;"></div>
+      <button class="btn" onclick="choisirBar()">Valider</button>
+    </div>
+  </div>
+
+  <div class="screen" id="scTable">
     <div class="id-box">
       <div style="font-size:34px;font-weight:800;color:#1f6f6b;">F.styBills</div>
       <div style="font-size:12px;color:#6a6a7e;margin-bottom:22px;">( FreestyleBills )</div>
@@ -286,6 +299,7 @@
       <button onclick="gNav('gMenuClient')" style="grid-column:1 / -1;background:#1f6f6b;">🧾 Menu clients (à présenter)</button>
     </div>
     <button class="btn btn-grey" style="margin-top:10px;" onclick="gNav('gBar')">⚙️ Infos du bar (nom, code marchand Lumicash)</button>
+    <button class="btn btn-grey" style="margin-top:10px;" onclick="changerDeBar()">🔁 Changer le bar de cette tablette</button>
     <button class="btn btn-outline gWrite" style="margin-top:10px;" onclick="gerantReset()">🔄 Nouvelle journée (effacer ventes)</button>
   </div>
 
@@ -294,8 +308,7 @@
     <div class="section-title">Infos du bar — utilisées par We Share</div>
     <div class="field"><label>Nom du bar</label><input id="barNom" placeholder="ex : Chez Ndereka"></div>
     <div class="field"><label>Code marchand Lumicash</label><input id="barMarchand" inputmode="numeric" placeholder="ex : 901234"></div>
-    <div class="field"><label>Adresse en ligne de l'app (quand elle sera en ligne)</label><input id="barUrl" placeholder="https://..."></div>
-    <p class="muted" style="text-align:left;margin:0 0 10px;">Sans adresse en ligne, le lien envoyé à l'ami ne pourra pas s'ouvrir sur son téléphone.</p>
+    <p class="muted" style="text-align:left;margin:0 0 10px;">Identifiant de ce bar : <b id="barIdAff"></b></p>
     <button class="btn gWrite" onclick="enregistrerBar()">💾 Enregistrer</button>
     <button class="btn btn-grey gBack" onclick="gRetour()">← Menu gérant</button>
   </div>
@@ -434,17 +447,22 @@
 <script>
 // ---------- stockage ----------
 function loadJSON(k,def){ try{ var v=localStorage.getItem(k); return v?JSON.parse(v):def; }catch(e){ return def; } }
-function saveJSON(k,v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){ memoireKO(); } }
+// La carte (boissons, plats, dépenses) est gardée sur le SERVEUR, pas dans la tablette.
+var CFG_CLES={'fsb_boissonsVente':1,'fsb_cuisine':1,'fsb_depJour':1,'fsb_depMois':1};
+function saveJSON(k,v){
+  if(CFG_CLES[k]){ if(jetonGerant) planifierSauvegarde(); return; }
+  try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){ memoireKO(); }
+}
 // Vérifie que la mémoire du navigateur fonctionne (souvent bloquée quand on ouvre depuis WhatsApp)
 function memoireKO(){ var w=document.getElementById('memWarn'); if(w) w.style.display='block'; }
 function testMemoire(){ try{ localStorage.setItem('fsb_test','1'); if(localStorage.getItem('fsb_test')!=='1') throw 0; localStorage.removeItem('fsb_test'); return true; }catch(e){ return false; } }
 if(!testMemoire()) memoireKO();
 
 // --- Démarrage vierge : efface l'ancienne mémoire de test à la première ouverture de cette version ---
-var FSB_VERSION = 'vierge-2026-11-15';
+var FSB_VERSION = 'serveur-2026-12-05';
 try{
   if(localStorage.getItem('fsb_version') !== FSB_VERSION){
-    ['bar_clients','bar_table','fsb_depJour','fsb_depMois','fsb_boissonsVente','fsb_cuisine'].forEach(function(k){ try{ localStorage.removeItem(k); }catch(e){} });
+    ['bar_clients','fsb_depJour','fsb_depMois','fsb_boissonsVente','fsb_cuisine','fsb_bar'].forEach(function(k){ try{ localStorage.removeItem(k); }catch(e){} });
     localStorage.setItem('fsb_version', FSB_VERSION);
   }
 }catch(e){}
@@ -499,9 +517,9 @@ function listeIngredientsAchetes(){ return (depJour.achatCuisine||[]).map(functi
 function listeBoissonsAchetees(){ return (depJour.achatBoissons||[]).map(function(x){return x.boisson;}).filter(Boolean); }
 
 // ---------- état ----------
-var clients = loadJSON('bar_clients', []);
+var clients = []; // viennent du serveur
 var maTable = ""; try{ maTable=localStorage.getItem('bar_table')||""; }catch(e){}
-function save(){ saveJSON('bar_clients', clients); }
+function cl(id){ return clients.filter(function(c){ return c.id===id; })[0]; }
 var depJour = loadJSON('fsb_depJour', {});
 if(!depJour.achatCuisine){ depJour = {
   achatCuisine:[],
@@ -524,6 +542,7 @@ var panier={}, genre=null, clientCourant=null;
 // ---------- rôles ----------
 var gerantVientDeBoss=false;
 function setRole(r){
+  if(!barId && !(typeof wsParams!=='undefined' && wsParams)) return;
   if(r==='gerant') gerantVientDeBoss=false;
   document.querySelectorAll('.role-tab').forEach(t=>t.classList.remove('active'));
   event.currentTarget.classList.add('active');
@@ -541,12 +560,13 @@ function bossVoir(screen){
 }
 // Retour depuis un sous-écran gérant : vers le menu Boss si on vient du Boss, sinon vers le menu gérant
 function gRetour(){ if(gerantVientDeBoss) sortirGerant(); else gNav('gHome'); }
-function resetGerantLogin(){ document.getElementById('gPass').value=''; document.getElementById('viewGerant').classList.remove('boss-ro'); document.querySelectorAll('#viewGerant .screen').forEach(s=>s.classList.remove('active')); document.getElementById('gLogin').classList.add('active'); document.getElementById('gRetourBtn').textContent='← Client'; document.querySelectorAll('#viewGerant .gBack').forEach(function(b){ b.textContent='← Menu gérant'; }); }
+function resetGerantLogin(){ jetonGerant=null; document.getElementById('gPass').value=''; document.getElementById('viewGerant').classList.remove('boss-ro'); document.querySelectorAll('#viewGerant .screen').forEach(s=>s.classList.remove('active')); document.getElementById('gLogin').classList.add('active'); document.getElementById('gRetourBtn').textContent='← Client'; document.querySelectorAll('#viewGerant .gBack').forEach(function(b){ b.textContent='← Menu gérant'; }); }
 function sortirGerant(){
   if(gerantVientDeBoss){ gerantVientDeBoss=false; resetGerantLogin(); setRoleBtn('boss'); bNav('bHome'); }
   else { resetGerantLogin(); setRoleBtn('client'); }
 }
 function setRoleBtn(r){
+  if(!barId && r!=='client' && !(typeof wsParams!=='undefined' && wsParams)) return;
   document.querySelectorAll('.role-tab').forEach(function(t,i){ t.classList.toggle('active',(r==='client'&&i===0)||(r==='serveur'&&i===1)||(r==='cuisine'&&i===2)||(r==='gerant'&&i===3)||(r==='boss'&&i===4)); });
   showView(r);
 }
@@ -563,7 +583,7 @@ function showView(r){
 }
 
 // ---------- table ----------
-if(maTable){ document.getElementById('scTable').classList.remove('active'); document.getElementById('scTableClients').classList.add('active'); afficheTableBadge(); }
+if(maTable) afficheTableBadge();
 function definirTable(){
   var t=document.getElementById('numTable').value.trim();
   if(!t){ alert("Entrez le numéro de table"); return; }
@@ -587,10 +607,9 @@ function renderTableClients(){
   if(mes.length===0){ document.getElementById('tableClientsList').innerHTML='<div class="empty">Aucun client pour l\'instant.<br>Touchez « Ajouter un client ».</div>'; return; }
   var html="";
   mes.forEach(function(c){
-    var idx=clients.indexOf(c);
     var st=c.paid?'✓ Payé':(c.cloturee?'🔴 Clôturée':'À payer');
     var co=c.paid?'#27ae60':(c.cloturee?'#c0392b':'#e67e22');
-    html+='<div class="tbl-client'+(c.paid?' paid':'')+'" onclick="ouvrirClient('+idx+')"><div class="info"><div class="code">'+c.code+'</div>'
+    html+='<div class="tbl-client'+(c.paid?' paid':'')+'" onclick="ouvrirClient(\''+c.id+'\')"><div class="info"><div class="code">'+c.code+'</div>'
       +'<div class="sub" style="color:'+co+';font-weight:bold;">'+st+'</div></div><div class="amt">'+fbu(c.total)+'</div><div class="chev">›</div></div>';
   });
   document.getElementById('tableClientsList').innerHTML=html;
@@ -602,11 +621,14 @@ document.querySelectorAll('.genre-btn').forEach(function(b){ b.onclick=function(
 function genererCode(){
   var l=document.getElementById('letters').value.toUpperCase().trim();
   if(l.length<2){ alert("Entrez 2 lettres"); return; } if(!genre){ alert("Choisissez le genre"); return; }
-  var c={ code:l+genre+"-"+(Math.floor(Math.random()*90)+10), table:maTable, items:{}, total:0, mode:"", paid:false };
-  clients.push(c); save(); clientCourant=c; panier={};
-  document.getElementById('choixCode').textContent=c.code; montrerClient('scChoix');
+  if(!maTable){ alert("Indiquez d'abord le numéro de cette table"); montrerClient('scTable'); return; }
+  var code=l+genre+"-"+(Math.floor(Math.random()*90)+10);
+  api('POST','/bars/'+barId+'/clients',{code:code, table:maTable}).then(function(j){
+    clients.push(j.client); clientCourant=j.client; panier={};
+    document.getElementById('choixCode').textContent=j.client.code; montrerClient('scChoix');
+  }).catch(erreurApi);
 }
-function ouvrirClient(idx){ clientCourant=clients[idx]; panier=Object.assign({}, clientCourant.items); afficheFacture(); }
+function ouvrirClient(id){ clientCourant=cl(id); if(!clientCourant) return; panier=Object.assign({}, clientCourant.items); afficheFacture(); }
 function ouvrirMenu(){ document.getElementById('menuCode').textContent=clientCourant.code; construireMenu(); montrerClient('scMenu'); document.getElementById('footerMenu').style.display="block"; }
 // menuFiltre : '' = tout · 'Boisson' = seulement les boissons · 'Cuisine' = seulement les plats
 var menuFiltre='';
@@ -644,9 +666,10 @@ function totalPanier(){ var t=0; for(var id in panier){ var it=catItem(id); if(i
 function majTotal(){ document.getElementById('totalMenu').textContent=fbu(totalPanier()); }
 function validerCommande(){
   if(totalPanier()===0){ alert("Choisissez au moins un produit"); return; }
-  clientCourant.items=Object.assign({}, panier); clientCourant.total=totalPanier(); save();
-  document.getElementById('footerMenu').style.display="none";
-  toast("✓ Commande enregistrée pour "+clientCourant.code); retourTable();
+  majClient(clientCourant.id,{items:Object.assign({}, panier), total:totalPanier()}).then(function(){
+    document.getElementById('footerMenu').style.display="none";
+    toast("✓ Commande enregistrée pour "+clientCourant.code); retourTable();
+  }).catch(erreurApi);
 }
 function toast(m){ var t=document.getElementById('toast'); if(!t){ t=document.createElement('div'); t.id='toast';
   t.style.cssText='position:fixed;left:50%;top:70px;transform:translateX(-50%);background:#27ae60;color:#fff;padding:12px 20px;border-radius:12px;font-weight:bold;z-index:99;box-shadow:0 4px 14px rgba(0,0,0,.4);';
@@ -674,7 +697,8 @@ function afficheFacture(){
   montrerClient('scFacture');
 }
 function totalAvecCouverts(c){ var t=c.total||0; clients.filter(x=>x.couvrePar===c.code).forEach(function(x){ t+=x.total||0; }); return t; }
-function cloturerFacture(){ if(!confirm("Clôturer votre facture ? Vous ne pourrez plus ajouter.")) return; clientCourant.cloturee=true; save(); afficheFacture(); }
+function cloturerFacture(){ if(!confirm("Clôturer votre facture ? Vous ne pourrez plus ajouter.")) return;
+  majClient(clientCourant.id,{cloturee:true}).then(afficheFacture).catch(erreurApi); }
 
 // payer pour les autres (même table)
 var couvrirSel={};
@@ -682,21 +706,33 @@ function ouvrirCouvrir(){
   couvrirSel={};
   var autres=clients.filter(c=>c.table===clientCourant.table && c!==clientCourant && !c.paid && !c.couvrePar);
   if(autres.length===0){ document.getElementById('couvrirList').innerHTML='<div class="empty">Personne d\'autre à payer.</div>'; }
-  else { var html=""; autres.forEach(function(c){ var idx=clients.indexOf(c);
-    html+='<div class="tbl-client" onclick="toggleCouvrir('+idx+')" id="cv'+idx+'"><div class="info"><div class="code">'+c.code+'</div><div class="sub">à régler</div></div><div class="amt">'+fbu(c.total)+'</div><div class="chev" id="chk'+idx+'">◻</div></div>'; });
+  else { var html=""; autres.forEach(function(c){ var idx=c.id;
+    html+='<div class="tbl-client" onclick="toggleCouvrir(\''+idx+'\')" id="cv'+idx+'"><div class="info"><div class="code">'+c.code+'</div><div class="sub">à régler</div></div><div class="amt">'+fbu(c.total)+'</div><div class="chev" id="chk'+idx+'">◻</div></div>'; });
     document.getElementById('couvrirList').innerHTML=html; }
   document.getElementById('couvrirTotal').textContent=fbu(0); montrerClient('scCouvrir');
 }
-function toggleCouvrir(i){ couvrirSel[i]=!couvrirSel[i]; document.getElementById('chk'+i).textContent=couvrirSel[i]?"✅":"◻"; var t=0; for(var k in couvrirSel){ if(couvrirSel[k]) t+=clients[k].total; } document.getElementById('couvrirTotal').textContent=fbu(t); }
-function validerCouvrir(){ var n=0; for(var k in couvrirSel){ if(couvrirSel[k]){ clients[k].couvrePar=clientCourant.code; n++; } } save(); if(n>0) alert("✓ Vous réglez aussi "+n+" facture(s)."); afficheFacture(); }
+function toggleCouvrir(i){ couvrirSel[i]=!couvrirSel[i]; document.getElementById('chk'+i).textContent=couvrirSel[i]?"✅":"◻"; var t=0; for(var k in couvrirSel){ if(couvrirSel[k]&&cl(k)) t+=cl(k).total; } document.getElementById('couvrirTotal').textContent=fbu(t); }
+function validerCouvrir(){
+  var ids=Object.keys(couvrirSel).filter(function(k){ return couvrirSel[k]; });
+  Promise.all(ids.map(function(k){ return majClient(k,{couvrePar:clientCourant.code}); })).then(function(){
+    if(ids.length) toast("✓ Vous réglez aussi "+ids.length+" facture(s)"); afficheFacture();
+  }).catch(erreurApi);
+}
 
 // ---------- WE SHARE ----------
 // Réseau We Share : vide au départ. Les autres bars F.styBills apparaissent ici une fois connectés à internet.
-var barsReseau = {};
-function ouvrirWeShare(){ document.getElementById('wsBar').value=""; document.getElementById('wsTableWrap').style.display="none"; document.getElementById('wsResult').innerHTML=""; montrerClient('scWeShare'); }
-function tablesDuBar(bar){ if(bar==='ici'){ var t={}; clients.filter(c=>!c.paid&&c.total>0).forEach(function(c){ (t[c.table]=t[c.table]||[]).push({code:c.code,montant:c.total,ref:clients.indexOf(c)}); }); return t; } return barsReseau[bar]||{}; }
+var barsReseau = {}, barsListe = [];
+function ouvrirWeShare(){
+  api('GET','/bars').then(function(j){ barsListe=j.bars; var sel=document.getElementById('wsBar');
+    sel.innerHTML='<option value="">— Choisir un bar —</option>'+j.bars.map(function(b){ return '<option value="'+b.id+'">'+(b.id===barId?'⭐ ':'')+b.nom.replace(/</g,'')+'</option>'; }).join('');
+  }).catch(erreurApi);
+  document.getElementById('wsBar').value=""; document.getElementById('wsTableWrap').style.display="none"; document.getElementById('wsResult').innerHTML=""; montrerClient('scWeShare'); }
+function tablesDuBar(bar){ return barsReseau[bar]||{}; }
+function grouperTables(liste){ var t={}; liste.filter(function(c){ return !c.paid&&c.total>0&&!c.couvrePar; }).forEach(function(c){ (t[c.table]=t[c.table]||[]).push({code:c.code,montant:totalAvecCouvertsDe(c,liste)}); }); return t; }
+function totalAvecCouvertsDe(c,liste){ var t=c.total||0; liste.filter(function(x){ return x.couvrePar===c.code; }).forEach(function(x){ t+=x.total||0; }); return t; }
 function wsChargeCodes(){
   var bar=document.getElementById('wsBar').value; document.getElementById('wsResult').innerHTML="";
+  if(bar && !wsChargeCodes._ok){ api('GET','/bars/'+bar+'/clients').then(function(j){ barsReseau[bar]=grouperTables(j.clients); wsChargeCodes._ok=true; wsChargeCodes(); wsChargeCodes._ok=false; }).catch(erreurApi); return; }
   var sel=document.getElementById('wsTable'); sel.innerHTML='<option value="">— Choisir une table —</option>';
   if(!bar){ document.getElementById('wsTableWrap').style.display="none"; return; }
   var t=tablesDuBar(bar), nums=Object.keys(t).sort(function(a,b){return a-b;});
@@ -725,9 +761,11 @@ function wsPayerMulti(){
   var bar=document.getElementById('wsBar').value, tn=document.getElementById('wsTable').value, liste=tablesDuBar(bar)[tn]||[];
   var ch=liste.filter(function(c){return wsSel[c.code];}); if(ch.length===0)return;
   var tot=0; ch.forEach(function(c){tot+=c.montant;}); var noms=ch.map(c=>c.code).join(", ");
-  if(!confirm("Payer "+ch.length+" facture(s) ("+noms+") pour "+fbu(tot)+" via Lumicash ?")) return;
-  if(bar==='ici'){ ch.forEach(function(c){ if(c.ref!=null&&c.ref>=0){ clients[c.ref].paid=true; clients[c.ref].mode="We Share"; } }); save(); }
-  alert("✓ "+ch.length+" facture(s) payée(s) via We Share !\n"+noms+" — "+fbu(tot)); retourTable();
+  var b=barsListe.filter(function(x){ return x.id===bar; })[0]||{};
+  document.getElementById('wsResult').innerHTML='<div class="facture-box" style="margin-top:12px;font-size:15px;line-height:1.7;">'
+    +'<b>Pour payer '+noms+'</b><br>Bar : <b>'+(b.nom||'').replace(/</g,'')+'</b><br>'
+    +'1. Lumicash → Paiement marchand<br>2. Code marchand : <b style="font-size:20px;">'+(b.marchand||'?')+'</b><br>3. Montant : <b>'+fbu(tot)+'</b><br>'
+    +'4. Envoyez la capture du paiement à votre ami : le serveur du bar la vérifie et encaisse.</div>';
 }
 
 // ---------- CUISINE ----------
@@ -739,34 +777,31 @@ function etatCuisine(c){
 }
 function renderCuisineOrders(){
   var html='';
-  clients.forEach(function(c,idx){
+  clients.forEach(function(c){ var idx=c.id;
     var aFaire=platsCommandes(c).filter(function(x){ return x.prets<x.q; });
     if(!aFaire.length) return;
     html+='<div class="client-card"><div class="top"><span class="code">Table '+c.table+' <span style="font-size:13px;color:#9a9aae;">('+c.code+')</span></span></div>';
     aFaire.forEach(function(x){
       html+='<div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px;"><span style="font-size:16px;">'+(x.q-x.prets)+'× '+x.nom+'</span>'
-        +'<button class="btn btn-sm" style="margin:0;" onclick="platPret('+idx+',\''+x.id.replace(/'/g,"\\'")+'\')">✓ Prêt</button></div>';
+        +'<button class="btn btn-sm" style="margin:0;" onclick="platPret(\''+idx+'\',\''+x.id.replace(/'/g,"\\'")+'\')">✓ Prêt</button></div>';
     });
     html+='</div>';
   });
   document.getElementById('cuisineOrders').innerHTML=html||'<div class="empty">Aucun plat à préparer.</div>';
 }
-function platPret(idx,id){ var c=clients[idx]; c.prep=c.prep||{}; c.prep[id]=c.items[id]; save(); renderCuisineOrders(); }
+function platPret(cid,id){ var c=cl(cid); if(!c) return; var prep=Object.assign({}, c.prep||{}); prep[id]=c.items[id];
+  majClient(cid,{prep:prep}).then(renderCuisineOrders).catch(erreurApi); }
 
 // ---------- WE SHARE : faire payer un ami à distance ----------
-var barInfo = loadJSON('fsb_bar', {nom:'', marchand:'', url:''});
+var barInfo = {nom:'', marchand:''};
 function enregistrerBar(){
-  barInfo={ nom:val('barNom').trim(), marchand:val('barMarchand').trim(), url:val('barUrl').trim() };
-  saveJSON('fsb_bar',barInfo); alert("✓ Infos du bar enregistrées.");
+  var d={ nom:val('barNom').trim(), marchand:val('barMarchand').trim() };
+  api('PUT','/bars/'+barId+'/infos',d,jetonGerant).then(function(){ barInfo.nom=d.nom||barInfo.nom; barInfo.marchand=d.marchand; toast("✓ Infos du bar enregistrées"); }).catch(erreurApi);
 }
-function adresseApp(){
-  if(barInfo.url) return barInfo.url.split('?')[0];
-  var l=location.href.split('?')[0]; return /^https?:/.test(l) ? l : '';
-}
+function adresseApp(){ var l=location.href.split('?')[0].split('#')[0]; return /^https?:/.test(l) ? l : 'https://trust012.github.io/freestylebills/'; }
 function envoyerAmi(){
   if(!barInfo.marchand){ alert("Le code marchand Lumicash du bar n'est pas encore enregistré.\nDemandez au gérant : 📊 Gérant → ⚙️ Infos du bar."); return; }
   var base=adresseApp();
-  if(!base){ alert("L'app n'est pas encore en ligne : le lien ne pourra pas s'ouvrir sur le téléphone de votre ami.\nDemandez au gérant d'indiquer l'adresse en ligne (📊 Gérant → ⚙️ Infos du bar)."); return; }
   var montant=totalAvecCouverts(clientCourant);
   var lien=base+'?ws=1&b='+encodeURIComponent(barInfo.nom||'Bar')+'&m='+encodeURIComponent(barInfo.marchand)
     +'&c='+encodeURIComponent(clientCourant.code)+'&a='+montant;
@@ -806,9 +841,9 @@ function envoyerPreuve(){
   var p=wsParams||{}; var msg="✅ J'ai payé ta consommation "+p.code+" ("+fbu(p.montant)+") au bar "+p.bar+" par Lumicash (code marchand "+p.marchand+"). Voici la capture du paiement.";
   window.open('https://wa.me/?text='+encodeURIComponent(msg),'_blank');
 }
-function encaisserWeShare(i){
+function encaisserWeShare(id){
   if(!confirm("Avez-vous vu la capture du paiement Lumicash (bon montant, bon code marchand) ?")) return;
-  encaisser(i,'We Share');
+  encaisser(id,'We Share');
 }
 
 // ---------- SERVEUR ----------
@@ -819,7 +854,7 @@ function renderServeur(){
   if(actifs.length===0){ document.getElementById('serveurList').innerHTML='<div class="empty">Aucune commande pour l\'instant.</div>'; return; }
   var html="";
   actifs.forEach(function(c){
-    var realIdx=clients.indexOf(c);
+    var realIdx="'"+c.id+"'";
     var lignes=[]; for(var id in c.items){ var it=catItem(id); if(it&&c.items[id]>0) lignes.push(c.items[id]+'× '+it.nom); }
     var couverts=clients.filter(x=>x.couvrePar===c.code);
     var statut=c.paid?'✓ PAYÉ':'💰 IMPAYÉ';
@@ -836,15 +871,24 @@ function renderServeur(){
   });
   document.getElementById('serveurList').innerHTML=html;
 }
-function encaisser(i,mode){ clients[i].paid=true; clients[i].mode=mode; var code=clients[i].code; clients.forEach(function(c){ if(c.couvrePar===code){ c.paid=true; c.mode=mode; } }); save(); renderServeur(); }
-function serveurLibere(i){ clients.splice(i,1); save(); renderServeur(); }
+function encaisser(id,mode){ var c=cl(id); if(!c) return; var qui=(document.getElementById('srvName').value||'').trim();
+  var liste=[c].concat(clients.filter(function(x){ return x.couvrePar===c.code && !x.paid; }));
+  Promise.all(liste.map(function(x){ return majClient(x.id,{paid:true, mode:mode, serveur:qui}); })).then(function(){ toast("✓ "+c.code+" encaissé ("+mode+")"); renderServeur(); }).catch(erreurApi); }
+function serveurLibere(id){ api('DELETE','/bars/'+barId+'/clients/'+id).then(function(){ clients=clients.filter(function(c){ return c.id!==id; }); renderServeur(); }).catch(erreurApi); }
 
 // ---------- GÉRANT ----------
-function gerantLogin(){ if(document.getElementById('gPass').value==="1234"){ document.getElementById('gLogin').classList.remove('active'); gNav('gHome'); } else alert("Mot de passe incorrect"); }
+function gerantLogin(){
+  api('POST','/bars/'+barId+'/login',{role:'gerant', code:document.getElementById('gPass').value}).then(function(j){
+    jetonGerant=j.jeton; document.getElementById('gPass').value='';
+    return chargerConfig(true);
+  }).then(function(){ document.getElementById('gLogin').classList.remove('active'); gNav('gHome'); })
+  .catch(function(e){ alert(e.message==='Code incorrect'?'Code du gérant incorrect':e.message); });
+}
 function gNav(id){ document.querySelectorAll('#viewGerant .screen').forEach(s=>s.classList.remove('active')); document.getElementById(id).classList.add('active'); window.scrollTo(0,0);
-  if(id==='gBar'){ document.getElementById('barNom').value=barInfo.nom||''; document.getElementById('barMarchand').value=barInfo.marchand||''; document.getElementById('barUrl').value=barInfo.url||''; }
+  if(id==='gBar'){ document.getElementById('barNom').value=barInfo.nom||''; document.getElementById('barMarchand').value=barInfo.marchand||''; document.getElementById('barIdAff').textContent=barId; }
   if(id==='gDash') renderGerant(); if(id==='gBoissons') renderBoissons(); if(id==='gCuisine') renderCuisine(); if(id==='gDep'){ switchDep(depTab); } if(id==='gMenuClient') renderMenuClients(); }
-function gerantReset(){ if(confirm("Effacer les ventes du jour (clients) ?")){ clients=[]; save(); alert("Ventes effacées."); } }
+function gerantReset(){ if(!confirm("Effacer les ventes du jour (clients) sur TOUTES les tablettes du bar ?")) return;
+  api('POST','/bars/'+barId+'/nouvelle-journee',{},jetonGerant).then(function(){ clients=[]; toast("✓ Ventes effacées"); }).catch(erreurApi); }
 
 function renderGerant(){
   var cat=catalogue();
@@ -1118,7 +1162,12 @@ function enregistrerDep(){
 }
 
 // ---------- BOSS (patron) ----------
-function bossLogin(){ if(document.getElementById('bPass').value==="0000"){ document.getElementById('bLogin').classList.remove('active'); bNav('bHome'); } else alert("Mot de passe incorrect"); }
+function bossLogin(){
+  api('POST','/bars/'+barId+'/login',{role:'boss', code:document.getElementById('bPass').value}).then(function(j){
+    jetonBoss=j.jeton; document.getElementById('bPass').value='';
+    document.getElementById('bLogin').classList.remove('active'); bNav('bHome');
+  }).catch(function(e){ alert(e.message==='Code incorrect'?'Code du boss incorrect':e.message); });
+}
 function bNav(id){ document.querySelectorAll('#viewBoss .screen').forEach(s=>s.classList.remove('active')); document.getElementById(id).classList.add('active'); window.scrollTo(0,0);
   if(id==='bClients') renderBossClients(); if(id==='bServeur') renderBossServeur(); if(id==='bGerant') renderBossGerant(); if(id==='bInv') renderInventaire(); if(id==='bBenef') renderBenefice(); if(id==='bAudit') renderAudit(); }
 
@@ -1295,8 +1344,81 @@ function val(id){ return document.getElementById(id).value; }
 function fermerEdit(){ document.getElementById('editOverlay').style.display="none"; }
 
 // ---------- utils ----------
-function montrerClient(id){ if(id!=='scMenu'){ var f=document.getElementById('footerMenu'); if(f) f.style.display='none'; } document.querySelectorAll('#viewClient .screen').forEach(s=>s.classList.remove('active')); document.getElementById(id).classList.add('active'); window.scrollTo(0,0); }
+function montrerClient(id){ if(id!=='scMenu'){ var f=document.getElementById('footerMenu'); if(f) f.style.display='none'; } var deja=document.getElementById(id).classList.contains('active'); document.querySelectorAll('#viewClient .screen').forEach(s=>s.classList.remove('active')); document.getElementById(id).classList.add('active'); if(!deja) window.scrollTo(0,0); }
+// ================= SERVEUR F.styBills =================
+var API = (function(){ try{ return localStorage.getItem('fsb_api'); }catch(e){ return null; } })() || 'https://web-production-e4b14f9f.up.railway.app';
+var barId = ''; // demandé à CHAQUE ouverture de l'app
+function dernierBar(){ try{ return localStorage.getItem('fsb_lastBar')||''; }catch(e){ return ''; } }
+var jetonGerant=null, jetonBoss=null, sauvegardeH=null;
+function api(method, chemin, corps, jeton){
+  var h={'Content-Type':'application/json'}; if(jeton) h['Authorization']='Bearer '+jeton;
+  return fetch(API+chemin,{method:method, headers:h, body:corps?JSON.stringify(corps):undefined}).then(function(r){
+    return r.json().catch(function(){ return {}; }).then(function(j){ if(!r.ok||j.ok===false) throw new Error(j.erreur||('Erreur serveur '+r.status)); setNet(true); return j; });
+  }, function(e){ setNet(false); throw new Error("Pas de connexion au serveur. Vérifiez internet."); });
+}
+function erreurApi(e){ alert('⚠️ '+(e&&e.message||e)); }
+function setNet(ok){ var w=document.getElementById('netWarn'); if(w) w.style.display=ok?'none':'block'; }
+function majClient(id,maj){ return api('PATCH','/bars/'+barId+'/clients/'+id,maj,jetonGerant).then(function(j){
+  var i=clients.findIndex(function(c){ return c.id===id; }); if(i>=0) clients[i]=j.client; else clients.push(j.client);
+  if(clientCourant&&clientCourant.id===id) clientCourant=j.client; return j.client; }); }
+function planifierSauvegarde(){ clearTimeout(sauvegardeH); sauvegardeH=setTimeout(function(){
+  api('PUT','/bars/'+barId+'/config',{boissonsVente:boissonsVente, cuisineDef:cuisineDef, depJour:depJour, depMois:depMois},jetonGerant)
+    .catch(function(e){ toast('⚠️ Carte non enregistrée : '+e.message); });
+},1200); }
+function chargerConfig(forcer){
+  if(!barId) return Promise.resolve();
+  if(jetonGerant && !forcer) return Promise.resolve(); // le gérant est en train de modifier : on ne remplace pas
+  return api('GET','/bars/'+barId+'/config').then(function(j){ var c=j.config||{};
+    boissonsVente=c.boissonsVente||{}; cuisineDef=c.cuisineDef||[]; depMois=c.depMois||{};
+    depJour=(c.depJour&&c.depJour.achatCuisine)?c.depJour:{achatCuisine:[],achatBoissons:[],transportBoisson:0,transportCuisine:0,glace:0,autre:0};
+    try{ var j2=jetonGerant; jetonGerant=null; recalcAuto(); jetonGerant=j2; }catch(e){}
+  });
+}
+function chargerClients(){
+  if(!barId) return Promise.resolve();
+  return api('GET','/bars/'+barId+'/clients').then(function(j){
+    clients=j.clients||[];
+    if(clientCourant){ var n=cl(clientCourant.id); if(n) clientCourant=n; }
+    rafraichirVue();
+  }).catch(function(){});
+}
+function actif(id){ var e=document.getElementById(id); return e && e.classList.contains('active'); }
+function rafraichirVue(){
+  if(actif('viewClient')){ if(actif('scTableClients')) renderTableClients(); else if(actif('scFacture')&&clientCourant) afficheFacture(); }
+  if(actif('viewServeur') && srvConnecte) renderServeur();
+  if(actif('viewCuisine')) renderCuisineOrders();
+  if(actif('viewGerant') && actif('gDash')) renderGerant();
+  if(actif('viewBoss')){ ['bClients','bServeur','bInv','bBenef','bAudit'].forEach(function(s){ if(actif(s)) bNav(s); }); }
+}
+function choisirBar(){
+  var id=document.getElementById('barIdInput').value.trim().toLowerCase();
+  if(!id){ alert("Entrez l'identifiant du bar"); return; }
+  api('GET','/bars/'+encodeURIComponent(id)).then(function(j){
+    barId=j.id; barInfo={nom:j.nom, marchand:j.marchand}; try{ localStorage.setItem('fsb_lastBar',barId); }catch(e){}
+    bloquerMenus(false); toast("✓ Bar : "+j.nom); demarrerBar();
+  }).catch(function(e){ alert(e.message==='Bar introuvable'?"Identifiant inconnu. Vérifiez auprès de GARAHELP.":e.message); });
+}
+function changerDeBar(){ if(!confirm("Changer le bar de cette tablette ?")) return; try{ localStorage.removeItem('fsb_lastBar'); localStorage.removeItem('bar_table'); }catch(e){} location.reload(); }
+// Tant que l'identifiant du bar n'est pas validé, aucun menu ne s'ouvre
+function bloquerMenus(b){
+  var r=document.querySelector('.roles'); if(r) r.style.display=b?'none':'flex';
+  var t=document.getElementById('tableBadge'); if(t && b) t.style.display='none';
+  if(!b && maTable) afficheTableBadge();
+}
+function demarrerBar(){
+  api('GET','/bars/'+barId).then(function(j){ barInfo={nom:j.nom, marchand:j.marchand}; var h=document.querySelector('#viewClient .header h1'); if(h) h.textContent='🍺 '+j.nom; }).catch(function(){});
+  chargerConfig().then(chargerClients).then(function(){ retourTable(); });
+  if(!demarrerBar._t){ demarrerBar._t=setInterval(chargerClients,4000); setInterval(function(){ chargerConfig(); },30000); }
+}
+function demarrer(){
+  if(typeof wsParams!=='undefined' && wsParams) return; // page de l'ami (We Share) : pas besoin du bar
+  bloquerMenus(true); showView('client');
+  document.getElementById('barIdInput').value='';
+  montrerClient('scBar');
+}
+
 function fbu(n){ return Math.round(n).toLocaleString('fr-FR').replace(/ /g,' ')+" FBu"; }
+demarrer();
 </script>
 </body>
 </html>
