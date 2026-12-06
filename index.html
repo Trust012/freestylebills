@@ -114,9 +114,11 @@
       2. Choisissez <b>Paiement marchand</b>.<br>
       3. Code marchand : <b id="amiMarchand2"></b><br>
       4. Montant : <b id="amiMontant2"></b><br>
-      5. Validez, puis faites une <b>capture d'écran</b> du message de confirmation.
+      5. Validez, puis faites une <b>capture d'écran</b> du message de confirmation.<br>
+      6. Envoyez la capture <b>au bar</b> avec le bouton ci-dessous : le serveur la vérifie et encaisse.
     </div>
-    <button class="btn" onclick="envoyerPreuve()">📸 Envoyer la capture à mon ami (WhatsApp)</button>
+    <button class="btn" onclick="envoyerPreuveBar()">📸 Envoyer la capture au bar (WhatsApp)</button>
+    <button class="btn btn-grey" onclick="envoyerPreuve()">💬 Prévenir mon ami (WhatsApp)</button>
     <p class="muted">Dans WhatsApp, joignez la capture d'écran du paiement avant d'envoyer.</p>
   </div>
 </div>
@@ -344,6 +346,7 @@
     <div class="section-title">Infos du bar — utilisées par We Share</div>
     <div class="field"><label>Nom du bar</label><input id="barNom" placeholder="ex : Chez Ndereka"></div>
     <div class="field"><label>Code marchand Lumicash</label><input id="barMarchand" inputmode="numeric" placeholder="ex : 901234"></div>
+    <div class="field"><label>Numéro WhatsApp du bar (reçoit les preuves de paiement)</label><input id="barWhatsapp" inputmode="tel" placeholder="ex : 69 12 34 56"></div>
     <p class="muted" style="text-align:left;margin:0 0 10px;">Identifiant de ce bar : <b id="barIdAff"></b></p>
     <button class="btn gWrite" onclick="enregistrerBar()">💾 Enregistrer</button>
     <button class="btn btn-grey gBack" onclick="gRetour()">← Menu gérant</button>
@@ -807,7 +810,8 @@ function wsPayerMulti(){
   document.getElementById('wsResult').innerHTML='<div class="facture-box" style="margin-top:12px;font-size:15px;line-height:1.7;">'
     +'<b>Pour payer '+noms+'</b><br>Bar : <b>'+(b.nom||'').replace(/</g,'')+'</b><br>'
     +'1. Lumicash → Paiement marchand<br>2. Code marchand : <b style="font-size:20px;">'+(b.marchand||'?')+'</b><br>3. Montant : <b>'+fbu(tot)+'</b><br>'
-    +'4. Envoyez la capture du paiement à votre ami : le serveur du bar la vérifie et encaisse.</div>';
+    +'4. Envoyez la capture du paiement <b>au bar</b> : le serveur la vérifie et encaisse.</div>'
+    +'<button class="btn" onclick="waBar(\''+(b.whatsapp||'')+'\', \'📸 Preuve de paiement F.styBills\\nBar : '+(b.nom||'').replace(/[<\'"]/g,'')+'\\nPour : '+noms+'\\nMontant payé : '+fbu(tot)+'\\nJe joins la capture du paiement.\')">📸 Envoyer la capture au bar (WhatsApp)</button>';
 }
 
 // ---------- WE SHARE : INVITER QUELQU'UN (payer d'avance) ----------
@@ -868,17 +872,22 @@ function creerInvitation(){
   api('POST','/bars/'+bar+'/invitations',corps).then(function(j){
     var inv=j.invitation, b=barsListe.filter(function(x){ return x.id===bar; })[0]||{};
     var quoi=inv.type==='montant'?fbu(inv.total)+' à consommer':(Object.keys(inv.items).map(function(k){ var it=(invBarCfg||[]).filter(function(x){return x.id===k;})[0]; return inv.items[k]+'× '+(it?it.nom:k.split('|')[1]); }).join(', '));
-    invDernier={code:inv.code, bar:b.nom||'', quoi:quoi, de:inv.de, pour:inv.pour};
+    invDernier={code:inv.code, bar:b.nom||'', quoi:quoi, de:inv.de, pour:inv.pour, whatsapp:b.whatsapp||'', total:inv.total, marchand:b.marchand||''};
     document.getElementById('invSuite').style.display='none';
     document.getElementById('invResult').innerHTML='<div class="facture-box" style="font-size:15px;line-height:1.7;">'
       +'<div style="font-size:13px;color:#9a9aae;">Code de l\'invitation</div><div style="font-size:30px;font-weight:bold;letter-spacing:3px;color:#4ecdc4;">'+inv.code+'</div>'
       +'<b>1. Payez maintenant</b> : Lumicash → Paiement marchand<br>Code marchand : <b style="font-size:20px;">'+(b.marchand||'?')+'</b><br>Montant : <b>'+fbu(inv.total)+'</b><br>'
-      +'<b>2. Envoyez la capture du paiement</b> au bar '+(b.nom||'').replace(/</g,'')+' : le serveur valide l\'invitation.<br>'
+      +'<b>2. Envoyez la capture du paiement</b> au bar '+(b.nom||'').replace(/</g,'')+(b.whatsapp?(' (WhatsApp +'+b.whatsapp+')'):'')+' : le serveur valide l\'invitation.<br>'
       +'<b>3. Envoyez l\'invitation</b> à la personne : elle tapera ce code sur la tablette de sa table.</div>'
-      +'<button class="btn" onclick="envoyerInvitation()">📤 Envoyer l\'invitation (WhatsApp)</button>';
+      +'<button class="btn" onclick="envoyerCaptureInvitation()">📸 Envoyer la capture du paiement au bar</button>'
+      +'<button class="btn" onclick="envoyerInvitation()">📤 Envoyer l\'invitation à la personne (WhatsApp)</button>';
   }).catch(erreurApi);
 }
 var invDernier=null;
+function envoyerCaptureInvitation(){
+  var i=invDernier||{};
+  waBar(i.whatsapp, "📸 Preuve de paiement — invitation F.styBills\nCode d'invitation : "+i.code+"\nMontant payé : "+fbu(i.total)+" (Lumicash, code marchand "+i.marchand+")"+(i.de?("\nDe : "+i.de):"")+(i.pour?("\nPour : "+i.pour):"")+"\nJe joins la capture du paiement. Merci de valider l'invitation.");
+}
 function envoyerInvitation(){
   var i=invDernier||{}; var msg="🎁 "+(i.de?i.de+" t'invite":"Tu es invité(e)")+" au bar "+i.bar+" !\n"
     +"Offert : "+i.quoi+"\nTon code d'invitation :\n"+i.code+"\n"
@@ -940,29 +949,33 @@ function platPret(cid,id){ var c=cl(cid); if(!c) return; var prep=Object.assign(
   majClient(cid,{prep:prep}).then(renderCuisineOrders).catch(erreurApi); }
 
 // ---------- WE SHARE : faire payer un ami à distance ----------
-var barInfo = {nom:'', marchand:''};
+var barInfo = {nom:'', marchand:'', whatsapp:''};
 function enregistrerBar(){
-  var d={ nom:val('barNom').trim(), marchand:val('barMarchand').trim() };
-  api('PUT','/bars/'+barId+'/infos',d,jetonGerant).then(function(){ barInfo.nom=d.nom||barInfo.nom; barInfo.marchand=d.marchand; toast("✓ Infos du bar enregistrées"); }).catch(erreurApi);
+  var d={ nom:val('barNom').trim(), marchand:val('barMarchand').trim(), whatsapp:val('barWhatsapp').trim() };
+  if(!d.marchand || !d.whatsapp){ alert("Le code marchand Lumicash et le numéro WhatsApp du bar sont obligatoires."); return; }
+  api('PUT','/bars/'+barId+'/infos',d,jetonGerant).then(function(){ return api('GET','/bars/'+barId); })
+    .then(function(j){ barInfo={nom:j.nom, marchand:j.marchand, whatsapp:j.whatsapp}; document.getElementById('barWhatsapp').value=j.whatsapp; toast("✓ Infos du bar enregistrées"); }).catch(erreurApi);
 }
+// Ouvre WhatsApp vers le bar (preuve de paiement) ; sans numéro, WhatsApp demande le contact
+function waBar(numero, msg){ window.open('https://wa.me/'+(numero||'')+'?text='+encodeURIComponent(msg),'_blank'); }
 function adresseApp(){ var l=location.href.split('?')[0].split('#')[0]; return /^https?:/.test(l) ? l : 'https://trust012.github.io/freestylebills/'; }
 function envoyerAmi(){
   if(!barInfo.marchand){ alert("Le code marchand Lumicash du bar n'est pas encore enregistré.\nDemandez au gérant : 📊 Gérant → ⚙️ Infos du bar."); return; }
   var base=adresseApp();
   var montant=aPayer(clientCourant);
   var lien=base+'?ws=1&b='+encodeURIComponent(barInfo.nom||'Bar')+'&m='+encodeURIComponent(barInfo.marchand)
-    +'&c='+encodeURIComponent(clientCourant.code)+'&a='+montant;
+    +'&c='+encodeURIComponent(clientCourant.code)+'&a='+montant+'&w='+encodeURIComponent(barInfo.whatsapp||'');
   var msg="Salut ! Peux-tu payer ma consommation au bar "+(barInfo.nom||'')+" ?\n"
     +"Mon code : "+clientCourant.code+" — Montant : "+fbu(montant)+"\n"
     +"Paie par Lumicash, paiement marchand. Code marchand :\n"+barInfo.marchand+"\n"
-    +"Puis envoie-moi la capture. Détails ici :\n"+lien;
+    +"Puis envoie la capture au bar"+(barInfo.whatsapp?(" sur WhatsApp : +"+barInfo.whatsapp):"")+". Détails ici :\n"+lien;
   window.open('https://wa.me/?text='+encodeURIComponent(msg),'_blank');
 }
 // Page de l'ami : ouverte avec ?ws=1&b=…&m=…&c=…&a=…
 var wsParams=null;
 (function(){
   try{ var q=new URLSearchParams(location.search); if(q.get('ws')!=='1') return;
-    wsParams={ bar:q.get('b')||'', marchand:q.get('m')||'', code:q.get('c')||'', montant:Number(q.get('a'))||0 };
+    wsParams={ bar:q.get('b')||'', marchand:q.get('m')||'', code:q.get('c')||'', montant:Number(q.get('a'))||0, whatsapp:(q.get('w')||'').replace(/\D/g,'') };
     document.querySelector('.roles').style.display='none';
     document.querySelectorAll('.view').forEach(function(v){ v.classList.remove('active'); v.style.display='none'; });
     document.getElementById('viewAmi').style.display='block';
@@ -983,6 +996,10 @@ function copier(id){
   var fini=function(){ toast('✓ Copié : '+txt); };
   if(navigator.clipboard && window.isSecureContext){ navigator.clipboard.writeText(txt).then(fini, function(){ if(ancienne()) fini(); else toast('Appuyez longuement sur le numéro pour le copier'); }); }
   else if(ancienne()) fini(); else toast('Appuyez longuement sur le numéro pour le copier');
+}
+function envoyerPreuveBar(){
+  var p=wsParams||{};
+  waBar(p.whatsapp, "📸 Preuve de paiement F.styBills\nBar : "+p.bar+"\nCode de consommation : "+p.code+"\nMontant payé : "+fbu(p.montant)+" (Lumicash, code marchand "+p.marchand+")\nJe joins la capture du paiement.");
 }
 function envoyerPreuve(){
   var p=wsParams||{}; var msg="✅ J'ai payé ta consommation "+p.code+" ("+fbu(p.montant)+") au bar "+p.bar+" par Lumicash (code marchand "+p.marchand+"). Voici la capture du paiement.";
@@ -1033,7 +1050,7 @@ function gerantLogin(){
   .catch(function(e){ alert(e.message==='Code incorrect'?'Code du gérant incorrect':e.message); });
 }
 function gNav(id){ document.querySelectorAll('#viewGerant .screen').forEach(s=>s.classList.remove('active')); document.getElementById(id).classList.add('active'); window.scrollTo(0,0);
-  if(id==='gBar'){ document.getElementById('barNom').value=barInfo.nom||''; document.getElementById('barMarchand').value=barInfo.marchand||''; document.getElementById('barIdAff').textContent=barId; }
+  if(id==='gBar'){ document.getElementById('barNom').value=barInfo.nom||''; document.getElementById('barMarchand').value=barInfo.marchand||''; document.getElementById('barWhatsapp').value=barInfo.whatsapp||''; document.getElementById('barIdAff').textContent=barId; }
   if(id==='gDash') renderGerant(); if(id==='gBoissons') renderBoissons(); if(id==='gCuisine') renderCuisine(); if(id==='gDep'){ switchDep(depTab); } if(id==='gMenuClient') renderMenuClients(); }
 function gerantReset(){ if(!confirm("Effacer les ventes du jour (clients) sur TOUTES les tablettes du bar ?")) return;
   api('POST','/bars/'+barId+'/nouvelle-journee',{},jetonGerant).then(function(){ clients=[]; toast("✓ Ventes effacées"); }).catch(erreurApi); }
@@ -1542,7 +1559,7 @@ function choisirBar(){
   var id=document.getElementById('barIdInput').value.trim().toLowerCase();
   if(!id){ alert("Entrez l'identifiant du bar"); return; }
   api('GET','/bars/'+encodeURIComponent(id)).then(function(j){
-    barId=j.id; barInfo={nom:j.nom, marchand:j.marchand}; try{ localStorage.setItem('fsb_lastBar',barId); }catch(e){}
+    barId=j.id; barInfo={nom:j.nom, marchand:j.marchand, whatsapp:j.whatsapp||''}; try{ localStorage.setItem('fsb_lastBar',barId); }catch(e){}
     bloquerMenus(false); toast("✓ Bar : "+j.nom); demarrerBar();
   }).catch(function(e){ alert(e.message==='Bar introuvable'?"Identifiant inconnu. Vérifiez auprès de GARAHELP.":e.message); });
 }
@@ -1554,7 +1571,7 @@ function bloquerMenus(b){
   if(!b && maTable) afficheTableBadge();
 }
 function demarrerBar(){
-  api('GET','/bars/'+barId).then(function(j){ barInfo={nom:j.nom, marchand:j.marchand}; var h=document.querySelector('#viewClient .header h1'); if(h) h.textContent='🍺 '+j.nom; }).catch(function(){});
+  api('GET','/bars/'+barId).then(function(j){ barInfo={nom:j.nom, marchand:j.marchand, whatsapp:j.whatsapp||''}; var h=document.querySelector('#viewClient .header h1'); if(h) h.textContent='🍺 '+j.nom; }).catch(function(){});
   chargerConfig().then(chargerClients).then(function(){ retourTable(); });
   if(!demarrerBar._t){ demarrerBar._t=setInterval(chargerClients,4000); setInterval(function(){ chargerConfig(); },30000); }
 }
