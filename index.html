@@ -224,6 +224,7 @@
     <button class="btn btn-outline" id="btnManger" onclick="commanderManger()">🍽️ Commander un plat</button>
     <button class="btn btn-grey" id="btnCouvrir" onclick="ouvrirCouvrir()">💳 Payer pour les autres</button>
     <button class="btn btn-grey" id="btnWeShareAmi" onclick="envoyerAmi()">📤 Faire payer un ami (We Share)</button>
+    <button class="btn btn-grey" id="btnInvit" onclick="ouvrirInvCode()">🎁 J'ai une invitation</button>
     <button class="btn btn-red" id="btnCloturer" onclick="cloturerFacture()">🔴 Clôturer la facture</button>
     <button class="btn btn-grey" onclick="retourTable()">Retour à la table</button>
     <p class="muted">Pour payer, appelez le serveur. C'est lui qui encaisse.</p>
@@ -240,8 +241,12 @@
 
   <div class="screen" id="scWeShare">
     <div class="section-title">We Share</div>
-    <div style="background:#3a1a1a;border-left:4px solid #c0392b;border-radius:10px;padding:13px;margin-bottom:16px;font-size:14px;color:#f0c0c0;">
-      🔴 <b>Connexion internet requise.</b> We Share relie plusieurs bars.</div>
+    <div class="tabs2">
+      <button id="wsTabPayer" class="active" onclick="wsMode('payer')">💳 Payer pour quelqu'un</button>
+      <button id="wsTabInviter" onclick="wsMode('inviter')">🎁 Inviter quelqu'un</button>
+    </div>
+    <div id="wsPayer">
+    <p class="muted" style="text-align:left;margin:0 0 12px;">Quelqu'un a déjà consommé et vous demande de payer sa facture.</p>
     <div class="field"><label>Choisir le bar (réseau F.styBills)</label>
       <select id="wsBar" onchange="wsChargeCodes()">
         <option value="">— Choisir un bar —</option>
@@ -250,7 +255,38 @@
     <div class="field" id="wsTableWrap" style="display:none;"><label>Choisir la table</label>
       <select id="wsTable" onchange="wsChargeTable()"><option value="">— Choisir une table —</option></select></div>
     <div id="wsResult"></div>
+    </div>
+
+    <div id="wsInviter" style="display:none;">
+      <p class="muted" style="text-align:left;margin:0 0 12px;">Payez d'avance : la personne viendra consommer au bar ce que vous avez offert. L'invitation reste valable jusqu'à ce qu'elle soit consommée.</p>
+      <div class="field"><label>Dans quel bar ?</label><select id="invBar" onchange="invChargeBar()"><option value="">— Choisir un bar —</option></select></div>
+      <div id="invSuite" style="display:none;">
+        <div class="tabs2">
+          <button id="invTabMontant" class="active" onclick="invType('montant')">💰 Un montant</button>
+          <button id="invTabMenu" onclick="invType('menu')">🍾 Choisir sur la carte</button>
+        </div>
+        <div id="invMontantBox"><div class="field"><label>Montant offert (FBu)</label><input id="invMontant" inputmode="numeric" placeholder="ex : 10000" oninput="invMajTotal()"></div></div>
+        <div id="invMenuBox" style="display:none;"></div>
+        <div class="row2">
+          <div class="field"><label>Votre nom</label><input id="invDe" placeholder="ex : Julienne"></div>
+          <div class="field"><label>Pour qui ? (facultatif)</label><input id="invPour" placeholder="ex : Aline"></div>
+        </div>
+        <div class="big-total" id="invTotal">0 FBu</div>
+        <button class="btn" onclick="creerInvitation()">🎁 Créer l'invitation</button>
+      </div>
+      <div id="invResult"></div>
+    </div>
     <button class="btn btn-grey" onclick="retourTable()" style="margin-top:14px;">Retour</button>
+  </div>
+
+  <div class="screen" id="scInvCode">
+    <div class="id-box">
+      <h2>🎁 J'ai une invitation</h2>
+      <p>Tapez le code d'invitation reçu (ex : INV-4K7PQ)</p>
+      <div class="field"><input id="invCodeInput" class="big" style="text-transform:uppercase;letter-spacing:2px;font-size:20px;" placeholder="INV-....." autocomplete="off"></div>
+      <button class="btn" onclick="utiliserInvitation()">Valider</button>
+      <button class="btn btn-grey" onclick="afficheFacture()">Retour</button>
+    </div>
   </div>
 </div>
 
@@ -682,7 +718,10 @@ function afficheFacture(){
   var html="";
   for(var id in clientCourant.items){ var it=catItem(id); var q=clientCourant.items[id]; if(it&&q>0){ html+='<div class="recap-line"><span>'+q+' × '+it.nom+'</span><span>'+fbu(q*it.prix)+'</span></div>'; } }
   document.getElementById('factLines').innerHTML=html||'<div class="muted">Aucun produit</div>';
-  document.getElementById('factTotal').textContent=fbu(totalAvecCouverts(clientCourant));
+  var cr=clientCourant.credits||{}, crHtml='';
+  Object.keys(cr).forEach(function(k){ if(cr[k]>0) crHtml+='<div class="recap-line" style="color:#4ecdc4;"><span>🎁 Invitation '+k+'</span><span>− '+fbu(cr[k])+'</span></div>'; });
+  if(crHtml) document.getElementById('factLines').innerHTML+=crHtml;
+  document.getElementById('factTotal').textContent=(crHtml?'Reste à payer : ':'')+fbu(aPayer(clientCourant));
   var couverts=clients.filter(c=>c.couvrePar===clientCourant.code);
   document.getElementById('factCouvre').textContent = couverts.length? ("Vous payez aussi pour : "+couverts.map(c=>c.code).join(", ")):"";
   var closed=clientCourant.cloturee||clientCourant.paid;
@@ -693,9 +732,12 @@ function afficheFacture(){
   if(etat) document.getElementById('factCouvre').innerHTML=(document.getElementById('factCouvre').textContent?document.getElementById('factCouvre').textContent+'<br>':'')+etat;
   document.getElementById('btnCloturer').style.display=closed?"none":"block";
   document.getElementById('btnCouvrir').style.display=clientCourant.paid?"none":"block";
-  document.getElementById('btnWeShareAmi').style.display=(clientCourant.paid||!(totalAvecCouverts(clientCourant)>0))?"none":"block";
+  document.getElementById('btnWeShareAmi').style.display=(clientCourant.paid||!(aPayer(clientCourant)>0))?"none":"block";
+  document.getElementById('btnInvit').style.display=clientCourant.paid?"none":"block";
   montrerClient('scFacture');
 }
+function creditsDe(c){ var t=0, cr=c.credits||{}; for(var k in cr) t+=Number(cr[k])||0; return t; }
+function aPayer(c){ var t=totalAvecCouverts(c)-creditsDe(c); clients.filter(function(x){ return x.couvrePar===c.code; }).forEach(function(x){ t-=creditsDe(x); }); return Math.max(0,t); }
 function totalAvecCouverts(c){ var t=c.total||0; clients.filter(x=>x.couvrePar===c.code).forEach(function(x){ t+=x.total||0; }); return t; }
 function cloturerFacture(){ if(!confirm("Clôturer votre facture ? Vous ne pourrez plus ajouter.")) return;
   majClient(clientCourant.id,{cloturee:true}).then(afficheFacture).catch(erreurApi); }
@@ -726,7 +768,7 @@ function ouvrirWeShare(){
   api('GET','/bars').then(function(j){ barsListe=j.bars; var sel=document.getElementById('wsBar');
     sel.innerHTML='<option value="">— Choisir un bar —</option>'+j.bars.map(function(b){ return '<option value="'+b.id+'">'+(b.id===barId?'⭐ ':'')+b.nom.replace(/</g,'')+'</option>'; }).join('');
   }).catch(erreurApi);
-  document.getElementById('wsBar').value=""; document.getElementById('wsTableWrap').style.display="none"; document.getElementById('wsResult').innerHTML=""; montrerClient('scWeShare'); }
+  wsMode('payer'); document.getElementById('wsBar').value=""; document.getElementById('wsTableWrap').style.display="none"; document.getElementById('wsResult').innerHTML=""; montrerClient('scWeShare'); }
 function tablesDuBar(bar){ return barsReseau[bar]||{}; }
 function grouperTables(liste){ var t={}; liste.filter(function(c){ return !c.paid&&c.total>0&&!c.couvrePar; }).forEach(function(c){ (t[c.table]=t[c.table]||[]).push({code:c.code,montant:totalAvecCouvertsDe(c,liste)}); }); return t; }
 function totalAvecCouvertsDe(c,liste){ var t=c.total||0; liste.filter(function(x){ return x.couvrePar===c.code; }).forEach(function(x){ t+=x.total||0; }); return t; }
@@ -768,6 +810,111 @@ function wsPayerMulti(){
     +'4. Envoyez la capture du paiement à votre ami : le serveur du bar la vérifie et encaisse.</div>';
 }
 
+// ---------- WE SHARE : INVITER QUELQU'UN (payer d'avance) ----------
+var invBarCfg=null, invPanier={}, invTypeSel='montant', invitationsBar=[];
+function wsMode(m){
+  document.getElementById('wsTabPayer').classList.toggle('active',m==='payer');
+  document.getElementById('wsTabInviter').classList.toggle('active',m==='inviter');
+  document.getElementById('wsPayer').style.display=m==='payer'?'block':'none';
+  document.getElementById('wsInviter').style.display=m==='inviter'?'block':'none';
+  if(m==='inviter'){
+    document.getElementById('invResult').innerHTML='';
+    api('GET','/bars').then(function(j){ barsListe=j.bars; var sel=document.getElementById('invBar');
+      sel.innerHTML='<option value="">— Choisir un bar —</option>'+j.bars.map(function(b){ return '<option value="'+b.id+'">'+(b.id===barId?'⭐ ':'')+b.nom.replace(/</g,'')+'</option>'; }).join('');
+    }).catch(erreurApi);
+  }
+}
+// carte d'un AUTRE bar : on calcule avec sa config, sans toucher à celle de ce bar
+function catalogueDe(cfg){
+  var sv=[boissonsVente,cuisineDef,depJour];
+  boissonsVente=cfg.boissonsVente||{}; cuisineDef=cfg.cuisineDef||[]; depJour=(cfg.depJour&&cfg.depJour.achatCuisine)?cfg.depJour:{achatCuisine:[],achatBoissons:[]};
+  var c=[]; try{ c=catalogue(); }catch(e){}
+  boissonsVente=sv[0]; cuisineDef=sv[1]; depJour=sv[2]; return c;
+}
+function invChargeBar(){
+  var bar=document.getElementById('invBar').value; invPanier={}; document.getElementById('invResult').innerHTML='';
+  if(!bar){ document.getElementById('invSuite').style.display='none'; return; }
+  api('GET','/bars/'+bar+'/config').then(function(j){ invBarCfg=catalogueDe(j.config||{}); document.getElementById('invSuite').style.display='block'; invType(invTypeSel); }).catch(erreurApi);
+}
+function invType(t){
+  invTypeSel=t;
+  document.getElementById('invTabMontant').classList.toggle('active',t==='montant');
+  document.getElementById('invTabMenu').classList.toggle('active',t==='menu');
+  document.getElementById('invMontantBox').style.display=t==='montant'?'block':'none';
+  var box=document.getElementById('invMenuBox'); box.style.display=t==='menu'?'block':'none';
+  if(t==='menu'){
+    var cat=invBarCfg||[], h='', last='';
+    if(!cat.length) h='<div class="empty">La carte de ce bar est vide pour l\'instant.</div>';
+    cat.forEach(function(x){ if(x.cat!==last){ h+='<div class="cat-head">'+(x.cat==='Boisson'?'🍾 Boissons':'🍽️ Cuisine')+'</div>'; last=x.cat; }
+      h+='<div class="menu-item"><div class="info"><div class="name">'+x.nom+'</div><div class="price">'+fbu(x.prix)+'</div></div>'
+        +'<div class="qty"><button onclick="invMoins(\''+x.id+'\')">−</button><span id="iq_'+cssId(x.id)+'">'+(invPanier[x.id]||0)+'</span><button onclick="invPlus(\''+x.id+'\')">+</button></div></div>'; });
+    box.innerHTML=h;
+  }
+  invMajTotal();
+}
+function invPlus(id){ invPanier[id]=(invPanier[id]||0)+1; document.getElementById('iq_'+cssId(id)).textContent=invPanier[id]; invMajTotal(); }
+function invMoins(id){ if(invPanier[id]>0){ invPanier[id]--; document.getElementById('iq_'+cssId(id)).textContent=invPanier[id]; invMajTotal(); } }
+function invTotal(){
+  if(invTypeSel==='montant') return Math.round(Number(document.getElementById('invMontant').value)||0);
+  var t=0; (invBarCfg||[]).forEach(function(x){ t+=(invPanier[x.id]||0)*x.prix; }); return t;
+}
+function invMajTotal(){ document.getElementById('invTotal').textContent=fbu(invTotal()); }
+function creerInvitation(){
+  var bar=document.getElementById('invBar').value, total=invTotal();
+  if(!bar){ alert("Choisissez le bar"); return; }
+  if(total<=0){ alert(invTypeSel==='montant'?"Entrez le montant offert":"Choisissez au moins un produit"); return; }
+  var corps={type:invTypeSel, de:val('invDe'), pour:val('invPour')};
+  if(invTypeSel==='montant') corps.montant=total; else { corps.items={}; for(var k in invPanier) if(invPanier[k]>0) corps.items[k]=invPanier[k]; corps.total=total; }
+  api('POST','/bars/'+bar+'/invitations',corps).then(function(j){
+    var inv=j.invitation, b=barsListe.filter(function(x){ return x.id===bar; })[0]||{};
+    var quoi=inv.type==='montant'?fbu(inv.total)+' à consommer':(Object.keys(inv.items).map(function(k){ var it=(invBarCfg||[]).filter(function(x){return x.id===k;})[0]; return inv.items[k]+'× '+(it?it.nom:k.split('|')[1]); }).join(', '));
+    invDernier={code:inv.code, bar:b.nom||'', quoi:quoi, de:inv.de, pour:inv.pour};
+    document.getElementById('invSuite').style.display='none';
+    document.getElementById('invResult').innerHTML='<div class="facture-box" style="font-size:15px;line-height:1.7;">'
+      +'<div style="font-size:13px;color:#9a9aae;">Code de l\'invitation</div><div style="font-size:30px;font-weight:bold;letter-spacing:3px;color:#4ecdc4;">'+inv.code+'</div>'
+      +'<b>1. Payez maintenant</b> : Lumicash → Paiement marchand<br>Code marchand : <b style="font-size:20px;">'+(b.marchand||'?')+'</b><br>Montant : <b>'+fbu(inv.total)+'</b><br>'
+      +'<b>2. Envoyez la capture du paiement</b> au bar '+(b.nom||'').replace(/</g,'')+' : le serveur valide l\'invitation.<br>'
+      +'<b>3. Envoyez l\'invitation</b> à la personne : elle tapera ce code sur la tablette de sa table.</div>'
+      +'<button class="btn" onclick="envoyerInvitation()">📤 Envoyer l\'invitation (WhatsApp)</button>';
+  }).catch(erreurApi);
+}
+var invDernier=null;
+function envoyerInvitation(){
+  var i=invDernier||{}; var msg="🎁 "+(i.de?i.de+" t'invite":"Tu es invité(e)")+" au bar "+i.bar+" !\n"
+    +"Offert : "+i.quoi+"\nTon code d'invitation :\n"+i.code+"\n"
+    +"Au bar, sur la tablette de ta table : ouvre ta facture → « 🎁 J'ai une invitation » → tape le code. Valable jusqu'à ce que tu consommes tout.";
+  window.open('https://wa.me/?text='+encodeURIComponent(msg),'_blank');
+}
+// L'invité, sur la tablette de sa table
+function ouvrirInvCode(){ document.getElementById('invCodeInput').value=''; montrerClient('scInvCode'); }
+function utiliserInvitation(){
+  var code=document.getElementById('invCodeInput').value.trim().toUpperCase();
+  if(!code){ alert("Tapez le code d'invitation"); return; }
+  api('POST','/bars/'+barId+'/invitations/'+encodeURIComponent(code)+'/utiliser',{clientId:clientCourant.id}).then(function(j){
+    var i=clients.findIndex(function(c){ return c.id===j.client.id; }); if(i>=0) clients[i]=j.client; clientCourant=j.client;
+    toast("🎁 Invitation appliquée : − "+fbu(j.valeur)+(j.reste>0?(" (il reste "+fbu(j.reste)+" sur l'invitation)"):""));
+    afficheFacture();
+  }).catch(erreurApi);
+}
+// Serveur : invitations dont le paiement est à vérifier
+function chargerInvitations(){ if(!barId) return Promise.resolve(); return api('GET','/bars/'+barId+'/invitations').then(function(j){ invitationsBar=j.invitations||[]; }).catch(function(){}); }
+function htmlInvitationsServeur(){
+  var att=invitationsBar.filter(function(i){ return i.statut==='en_attente'; });
+  if(!att.length) return '';
+  var h='<div class="srv-head"><h2>🎁 Invitations à valider</h2><p>Vérifiez la capture du paiement Lumicash (bon montant, bon code marchand), puis validez.</p></div>';
+  att.forEach(function(i){
+    h+='<div class="client-card" style="border-left-color:#9b59b6;"><div class="top"><span class="code">'+i.code+'</span><span class="status due">À VÉRIFIER</span></div>'
+      +'<div class="lines">'+(i.de?('De : '+i.de.replace(/</g,'')):'')+(i.pour?(' · Pour : '+i.pour.replace(/</g,'')):'')+'<br>'+(i.type==='montant'?'Montant offert':'Produits offerts')+'</div>'
+      +'<div class="amount">'+fbu(i.total)+'</div><div class="card-actions"><button class="btn btn-sm" onclick="validerInvitation(\''+i.code+'\')">✓ Paiement vu — valider</button></div></div>';
+  });
+  return h+'<div class="srv-head"><h2>Commandes</h2></div>';
+}
+function validerInvitation(code){
+  if(!confirm("Avez-vous vu la capture du paiement Lumicash pour "+code+" ?")) return;
+  api('POST','/bars/'+barId+'/invitations/'+code+'/valider',{serveur:(document.getElementById('srvName').value||'').trim()}).then(function(){
+    toast("✓ Invitation "+code+" validée"); return chargerInvitations(); }).then(renderServeur).catch(erreurApi);
+}
+
 // ---------- CUISINE ----------
 // c.prep = { idPlat : nombre déjà préparé }
 function platsCommandes(c){ var l=[]; for(var id in (c.items||{})){ if(id.indexOf('C|')===0 && c.items[id]>0){ var it=catItem(id); l.push({id:id, nom:it?it.nom:id.split('|')[1], q:c.items[id], prets:(c.prep||{})[id]||0}); } } return l; }
@@ -802,7 +949,7 @@ function adresseApp(){ var l=location.href.split('?')[0].split('#')[0]; return /
 function envoyerAmi(){
   if(!barInfo.marchand){ alert("Le code marchand Lumicash du bar n'est pas encore enregistré.\nDemandez au gérant : 📊 Gérant → ⚙️ Infos du bar."); return; }
   var base=adresseApp();
-  var montant=totalAvecCouverts(clientCourant);
+  var montant=aPayer(clientCourant);
   var lien=base+'?ws=1&b='+encodeURIComponent(barInfo.nom||'Bar')+'&m='+encodeURIComponent(barInfo.marchand)
     +'&c='+encodeURIComponent(clientCourant.code)+'&a='+montant;
   var msg="Salut ! Peux-tu payer ma consommation au bar "+(barInfo.nom||'')+" ?\n"
@@ -848,11 +995,11 @@ function encaisserWeShare(id){
 
 // ---------- SERVEUR ----------
 var srvConnecte=false;
-function serveurLogin(){ var n=document.getElementById('srvName').value.trim(); if(!n){alert("Entrez votre nom");return;} srvConnecte=true; document.getElementById('srvWho').textContent="— "+n; document.getElementById('srvLogin').classList.remove('active'); document.getElementById('srvOrders').classList.add('active'); renderServeur(); }
+function serveurLogin(){ var n=document.getElementById('srvName').value.trim(); if(!n){alert("Entrez votre nom");return;} srvConnecte=true; document.getElementById('srvWho').textContent="— "+n; document.getElementById('srvLogin').classList.remove('active'); document.getElementById('srvOrders').classList.add('active'); chargerInvitations().then(renderServeur); }
 function renderServeur(){
   var actifs=clients.filter(c=>c.total>0);
-  if(actifs.length===0){ document.getElementById('serveurList').innerHTML='<div class="empty">Aucune commande pour l\'instant.</div>'; return; }
-  var html="";
+  var html=htmlInvitationsServeur();
+  if(actifs.length===0){ document.getElementById('serveurList').innerHTML=html+'<div class="empty">Aucune commande pour l\'instant.</div>'; return; }
   actifs.forEach(function(c){
     var realIdx="'"+c.id+"'";
     var lignes=[]; for(var id in c.items){ var it=catItem(id); if(it&&c.items[id]>0) lignes.push(c.items[id]+'× '+it.nom); }
@@ -863,8 +1010,9 @@ function renderServeur(){
       +'<span class="status '+(c.paid?'ok':'due')+'">'+statut+'</span></div>'
       +(etatCuisine(c)?('<div class="lines" style="color:#f0d080;">'+etatCuisine(c)+'</div>'):'')
       +'<div class="lines">'+(lignes.join(' · ')||'—')+(couverts.length?(' <span style="color:#4ecdc4;">+ paie pour '+couverts.map(x=>x.code).join(', ')+'</span>'):'')+clotTag+'</div>'
-      +'<div class="amount">'+fbu(totalAvecCouverts(c))+(c.mode?(' · '+c.mode):'')+'</div><div class="card-actions">';
+      +'<div class="amount">'+(creditsDe(c)>0?('<span style="color:#9a9aae;font-weight:normal;font-size:13px;">Total '+fbu(totalAvecCouverts(c))+' − invitation '+fbu(creditsDe(c))+' = </span>'):'')+fbu(aPayer(c))+(c.mode?(' · '+c.mode):'')+'</div><div class="card-actions">';
     if(!c.paid && c.couvrePar){ html+='<span style="font-size:13px;color:#4ecdc4;padding:6px 0;">💳 Réglé par '+c.couvrePar+'</span>'; }
+    else if(!c.paid && aPayer(c)===0){ html+='<button class="btn btn-sm" onclick="encaisser('+realIdx+',\'Invitation\')">🎁 Couvert par invitation — clôturer</button>'; }
     else if(!c.paid){ html+='<button class="btn btn-grey btn-sm" onclick="encaisser('+realIdx+',\'Cash\')">💵 Cash</button><button class="btn btn-sm" onclick="encaisser('+realIdx+',\'Lumicash\')">📱 Lumicash</button><button class="btn btn-sm btn-grey" onclick="encaisserWeShare('+realIdx+')">💳 We Share (capture)</button>'; }
     else { html+='<button class="btn btn-outline btn-sm" onclick="serveurLibere('+realIdx+')">Libérer ce code</button>'; }
     html+='</div></div>';
@@ -1385,7 +1533,7 @@ function chargerClients(){
 function actif(id){ var e=document.getElementById(id); return e && e.classList.contains('active'); }
 function rafraichirVue(){
   if(actif('viewClient')){ if(actif('scTableClients')) renderTableClients(); else if(actif('scFacture')&&clientCourant) afficheFacture(); }
-  if(actif('viewServeur') && srvConnecte) renderServeur();
+  if(actif('viewServeur') && srvConnecte) chargerInvitations().then(renderServeur);
   if(actif('viewCuisine')) renderCuisineOrders();
   if(actif('viewGerant') && actif('gDash')) renderGerant();
   if(actif('viewBoss')){ ['bClients','bServeur','bInv','bBenef','bAudit'].forEach(function(s){ if(actif(s)) bNav(s); }); }
