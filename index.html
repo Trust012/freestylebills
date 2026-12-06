@@ -100,23 +100,9 @@
     <p style="color:#c5c5d5;font-size:15px;margin-bottom:14px;">Votre ami vous demande de payer sa consommation.</p>
     <div class="facture-box">
       <div class="g-row"><span class="nm">Bar</span><span class="mt" id="amiBar"></span></div>
-      <div style="margin:10px 0;"><div class="g-label">Code marchand Lumicash — touchez pour copier</div>
-        <div onclick="copier('amiMarchand')" style="display:flex;align-items:center;gap:10px;background:#1f6f6b;border-radius:12px;padding:14px;cursor:pointer;">
-          <span id="amiMarchand" style="flex:1;font-size:28px;font-weight:bold;letter-spacing:3px;"></span><span style="font-size:15px;font-weight:bold;">📋 Copier</span></div></div>
       <div class="g-row"><span class="nm">Code de consommation</span><span class="mt" id="amiCode"></span></div>
-      <div class="g-label" style="margin-top:6px;">Montant à payer — touchez pour copier</div>
-      <div onclick="copier('amiMontantNb')" style="display:flex;align-items:center;gap:10px;background:#1c1c2e;border:2px solid #1f6f6b;border-radius:12px;padding:12px 14px;cursor:pointer;">
-        <span style="flex:1;"><span class="big-total" id="amiMontant" style="margin:0;font-size:24px;">0 FBu</span><span id="amiMontantNb" style="display:none;"></span></span><span style="font-size:15px;font-weight:bold;color:#4ecdc4;">📋 Copier</span></div>
     </div>
-    <div class="facture-box" style="margin-top:14px;font-size:14px;line-height:1.7;color:#c5c5d5;">
-      <b style="color:#fff;">Comment payer</b><br>
-      1. Ouvrez <b>Lumicash</b> sur votre téléphone.<br>
-      2. Choisissez <b>Paiement marchand</b>.<br>
-      3. Code marchand : <b id="amiMarchand2"></b><br>
-      4. Montant : <b id="amiMontant2"></b><br>
-      5. Validez, puis faites une <b>capture d'écran</b> du message de confirmation.<br>
-      6. Envoyez la capture <b>au bar</b> avec le bouton ci-dessous : le serveur la vérifie et encaisse.
-    </div>
+    <div id="amiLumicash"></div>
     <button class="btn" onclick="envoyerPreuveBar()">📸 Envoyer la capture au bar (WhatsApp)</button>
     <button class="btn btn-grey" onclick="envoyerPreuve()">💬 Prévenir mon ami (WhatsApp)</button>
     <p class="muted">Dans WhatsApp, joignez la capture d'écran du paiement avant d'envoyer.</p>
@@ -809,8 +795,8 @@ function wsPayerMulti(){
   var b=barsListe.filter(function(x){ return x.id===bar; })[0]||{};
   document.getElementById('wsResult').innerHTML='<div class="facture-box" style="margin-top:12px;font-size:15px;line-height:1.7;">'
     +'<b>Pour payer '+noms+'</b><br>Bar : <b>'+(b.nom||'').replace(/</g,'')+'</b><br>'
-    +'1. Lumicash → Paiement marchand<br>2. Code marchand : <b style="font-size:20px;">'+(b.marchand||'?')+'</b><br>3. Montant : <b>'+fbu(tot)+'</b><br>'
-    +'4. Envoyez la capture du paiement <b>au bar</b> : le serveur la vérifie et encaisse.</div>'
+    +'Après le paiement, envoyez la capture <b>au bar</b> : le serveur la vérifie et encaisse.</div>'
+    +htmlLumicash(b.marchand, tot)
     +'<button class="btn" onclick="waBar(\''+(b.whatsapp||'')+'\', \'📸 Preuve de paiement F.styBills\\nBar : '+(b.nom||'').replace(/[<\'"]/g,'')+'\\nPour : '+noms+'\\nMontant payé : '+fbu(tot)+'\\nJe joins la capture du paiement.\')">📸 Envoyer la capture au bar (WhatsApp)</button>';
 }
 
@@ -876,9 +862,10 @@ function creerInvitation(){
     document.getElementById('invSuite').style.display='none';
     document.getElementById('invResult').innerHTML='<div class="facture-box" style="font-size:15px;line-height:1.7;">'
       +'<div style="font-size:13px;color:#9a9aae;">Code de l\'invitation</div><div style="font-size:30px;font-weight:bold;letter-spacing:3px;color:#4ecdc4;">'+inv.code+'</div>'
-      +'<b>1. Payez maintenant</b> : Lumicash → Paiement marchand<br>Code marchand : <b style="font-size:20px;">'+(b.marchand||'?')+'</b><br>Montant : <b>'+fbu(inv.total)+'</b><br>'
+      +'<b>1. Payez maintenant</b> avec le bouton <b>📱 Payer avec Lumicash</b> ci-dessous.<br>'
       +'<b>2. Envoyez la capture du paiement</b> au bar '+(b.nom||'').replace(/</g,'')+(b.whatsapp?(' (WhatsApp +'+b.whatsapp+')'):'')+' : le serveur valide l\'invitation.<br>'
       +'<b>3. Envoyez l\'invitation</b> à la personne : elle tapera ce code sur la tablette de sa table.</div>'
+      +htmlLumicash(b.marchand, inv.total)
       +'<button class="btn" onclick="envoyerCaptureInvitation()">📸 Envoyer la capture du paiement au bar</button>'
       +'<button class="btn" onclick="envoyerInvitation()">📤 Envoyer l\'invitation à la personne (WhatsApp)</button>';
   }).catch(erreurApi);
@@ -980,22 +967,53 @@ var wsParams=null;
     document.querySelectorAll('.view').forEach(function(v){ v.classList.remove('active'); v.style.display='none'; });
     document.getElementById('viewAmi').style.display='block';
     document.getElementById('amiBar').textContent=wsParams.bar;
-    document.getElementById('amiMarchand').textContent=wsParams.marchand;
-    document.getElementById('amiMarchand2').textContent=wsParams.marchand;
     document.getElementById('amiCode').textContent=wsParams.code;
-    document.getElementById('amiMontant').textContent=fbu(wsParams.montant);
-    document.getElementById('amiMontant2').textContent=fbu(wsParams.montant);
-    document.getElementById('amiMontantNb').textContent=String(wsParams.montant);
+    document.getElementById('amiLumicash').innerHTML=htmlLumicash(wsParams.marchand, wsParams.montant);
   }catch(e){}
 })();
 // Copie un texte : presse-papiers moderne, sinon méthode compatible avec les vieux téléphones
-function copier(id){
+function copier(id){ var el=document.getElementById(id); if(el) copierTexte(el.textContent); }
+function copierAncien_(id){
   var txt=document.getElementById(id).textContent.trim();
   function ancienne(){ var ta=document.createElement('textarea'); ta.value=txt; ta.setAttribute('readonly',''); ta.style.position='fixed'; ta.style.opacity='0';
     document.body.appendChild(ta); ta.select(); ta.setSelectionRange(0,999); var ok=false; try{ ok=document.execCommand('copy'); }catch(e){} document.body.removeChild(ta); return ok; }
   var fini=function(){ toast('✓ Copié : '+txt); };
   if(navigator.clipboard && window.isSecureContext){ navigator.clipboard.writeText(txt).then(fini, function(){ if(ancienne()) fini(); else toast('Appuyez longuement sur le numéro pour le copier'); }); }
   else if(ancienne()) fini(); else toast('Appuyez longuement sur le numéro pour le copier');
+}
+// ---------- PAYER AVEC LUMICASH (guidé) ----------
+// La page ne peut pas remplir le menu USSD : on copie le code marchand, on ouvre *163#, la personne colle, tape le montant et son PIN.
+function copierTexte(txt){
+  txt=String(txt||'').trim(); if(!txt) return;
+  function ancienne(){ var ta=document.createElement('textarea'); ta.value=txt; ta.setAttribute('readonly',''); ta.style.position='fixed'; ta.style.opacity='0';
+    document.body.appendChild(ta); ta.select(); ta.setSelectionRange(0,999); var ok=false; try{ ok=document.execCommand('copy'); }catch(e){} document.body.removeChild(ta); return ok; }
+  var fini=function(){ toast('✓ Copié : '+txt); };
+  if(navigator.clipboard && window.isSecureContext){ navigator.clipboard.writeText(txt).then(fini, function(){ if(ancienne()) fini(); else toast('Appuyez longuement sur le numéro pour le copier'); }); }
+  else if(ancienne()) fini(); else toast('Appuyez longuement sur le numéro pour le copier');
+}
+function ouvrirLumicash(marchand){
+  copierTexte(marchand); // au cas où la personne a oublié de copier
+  setTimeout(function(){ location.href='tel:*163%23'; }, 400);
+}
+function htmlLumicash(marchand, montant){
+  marchand=String(marchand||'').replace(/[^0-9]/g,''); montant=Math.round(Number(montant)||0);
+  if(!marchand) return '<div class="empty">Le code marchand Lumicash de ce bar n\'est pas encore enregistré.</div>';
+  return '<div class="facture-box" style="margin-top:12px;">'
+    +'<div class="g-label">Code marchand Lumicash</div>'
+    +'<div onclick="copierTexte(\''+marchand+'\')" style="display:flex;align-items:center;gap:10px;background:#1f6f6b;border-radius:12px;padding:14px;cursor:pointer;">'
+    +'<span style="flex:1;font-size:28px;font-weight:bold;letter-spacing:3px;">'+marchand+'</span><span style="font-size:15px;font-weight:bold;">📋 Copier</span></div>'
+    +'<div class="g-label" style="margin-top:10px;">Montant à taper</div>'
+    +'<div style="background:#1c1c2e;border:2px solid #1f6f6b;border-radius:12px;padding:12px 14px;font-size:28px;font-weight:bold;color:#4ecdc4;letter-spacing:1px;">'+montant+' <span style="font-size:16px;">FBu</span></div>'
+    +'<button class="btn" style="margin-top:12px;" onclick="ouvrirLumicash(\''+marchand+'\')">📱 Payer avec Lumicash</button>'
+    +'<div style="font-size:14px;line-height:1.7;color:#c5c5d5;margin-top:8px;">'
+    +'<b style="color:#fff;">Comment faire</b><br>'
+    +'1. Touchez <b>📱 Payer avec Lumicash</b> : le code marchand est copié et <b>*163#</b> s\'affiche. Appuyez sur le <b>bouton vert d\'appel</b>.<br>'
+    +'2. Dans le menu Lumicash, choisissez <b>6</b> (paiement marchand), puis <b>Envoyer</b>.<br>'
+    +'3. Code marchand : <b>appui long</b> dans la case → <b>Coller</b> → Envoyer.<br>'
+    +'4. Montant : tapez <b>'+montant+'</b> → Envoyer.<br>'
+    +'5. Tapez <b>vous-même votre code PIN</b> et confirmez.<br>'
+    +'6. Faites une <b>capture d\'écran</b> du message de confirmation, revenez ici et envoyez-la au bar.'
+    +'</div></div>';
 }
 function envoyerPreuveBar(){
   var p=wsParams||{};
